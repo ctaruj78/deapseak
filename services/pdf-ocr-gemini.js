@@ -73,6 +73,9 @@ function isLikelyScanned(text) {
 async function renderWithPdfjs(pdfPath, maxPages) {
     const { createCanvas, Image } = require('canvas');
     if (typeof global.Image === 'undefined') global.Image = Image;
+    // pdf.js 1.10 faz `imgData instanceof HTMLElement` ao pintar imagens inline; no Node isso lança
+    // ReferenceError dentro de um callback assíncrono e o render() ficava pendurado para sempre.
+    if (typeof global.HTMLElement === 'undefined') global.HTMLElement = class HTMLElement {};
     const pdfjs = require('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js');
     pdfjs.disableWorker = true;
 
@@ -91,7 +94,10 @@ async function renderWithPdfjs(pdfPath, maxPages) {
         context.fillStyle = '#fff';
         context.fillRect(0, 0, viewport.width, viewport.height);
         try {
-            await page.render({ canvasContext: context, viewport, canvasFactory }).promise;
+            await Promise.race([
+                page.render({ canvasContext: context, viewport, canvasFactory }).promise,
+                new Promise((_, rej) => setTimeout(() => rej(new Error('render timeout 45s')), 45000))
+            ]);
         } catch (e) {
             console.warn(`   ⚠️ pdf.js could not render page ${p}: ${e.message}`);
             continue;

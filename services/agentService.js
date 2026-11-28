@@ -2649,12 +2649,11 @@ class AgentService {
         if (!this.db) return [];
         try {
             const today = new Date();
-            const todayISO = today.toISOString();
 
             const [overdueLifts, noInspectionLifts] = await Promise.all([
-                // Lifts with a known past inspection date that has expired
+                // Lifts with a known past inspection date that has expired (nextInspectionDate is a real Date)
                 this.db.collection('lifts').find({
-                    nextInspectionDate: { $lt: todayISO, $ne: null, $exists: true },
+                    nextInspectionDate: { $lt: today, $ne: null, $exists: true },
                     active: { $ne: false }
                 }).sort({ nextInspectionDate: 1 }).limit(50).toArray(),
 
@@ -2766,12 +2765,11 @@ class AgentService {
         try {
             const today = new Date();
             const in15days = new Date(today.getTime() + 15 * 24 * 60 * 60 * 1000);
-            // nextInspectionDate stored as ISO string — compare as string
-            const in15daysISO = in15days.toISOString();
 
             // Find lifts whose nextInspectionDate is within 15 days or already past
+            // (nextInspectionDate is a real Date field)
             const lifts = await this.db.collection('lifts').find({
-                nextInspectionDate: { $lte: in15daysISO, $ne: null, $exists: true },
+                nextInspectionDate: { $lte: in15days, $ne: null, $exists: true },
                 active: { $ne: false }
             }).limit(50).toArray();
 

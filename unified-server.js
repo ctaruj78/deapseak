@@ -4103,8 +4103,6 @@ app.get('/api/lifts/notifications', authenticateToken, async (req, res) => {
         const sevenDaysFromNow = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
         const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
         
-        const todayISO = today.toISOString();
-
         const [
             overdueInspections,
             noInspectionLifts,
@@ -4113,9 +4111,9 @@ app.get('/api/lifts/notifications', authenticateToken, async (req, res) => {
             longInactive,
             withoutContracts
         ] = await Promise.all([
-            // Lifts with a known past inspection date (stored as ISO string)
+            // Lifts with a known past inspection date (nextInspectionDate is a real Date)
             liftsCollection.countDocuments({
-                nextInspectionDate: { $lt: todayISO, $ne: null, $exists: true }
+                nextInspectionDate: { $lt: today, $ne: null, $exists: true }
             }),
             // Lifts that have never had an inspection recorded
             liftsCollection.countDocuments({
@@ -4126,10 +4124,10 @@ app.get('/api/lifts/notifications', authenticateToken, async (req, res) => {
                 active: { $ne: false }
             }),
             liftsCollection.countDocuments({
-                nextInspectionDate: { $gte: todayISO, $lte: new Date(today.getTime() + 7 * 86400000).toISOString() }
+                nextInspectionDate: { $gte: today, $lte: new Date(today.getTime() + 7 * 86400000) }
             }),
             liftsCollection.countDocuments({
-                nextInspectionDate: { $gte: todayISO, $lte: new Date(today.getTime() + 30 * 86400000).toISOString() }
+                nextInspectionDate: { $gte: today, $lte: new Date(today.getTime() + 30 * 86400000) }
             }),
             liftsCollection.countDocuments({
                 status: 'inactive',
@@ -5898,7 +5896,7 @@ app.post('/api/lifts/:id/inspection-report', authenticateToken, upload.single('p
             } else {
                 d.setMonth(d.getMonth() + 24);  // Passed clean: 2 years
             }
-            return d.toISOString();
+            return d; // nextInspectionDate is a Date in the schema — keep it a real Date
         };
 
         // Calc licenseExpiry: passed OR conditional (C2) → cert valid 2 years; C1 → clear
@@ -5913,7 +5911,7 @@ app.post('/api/lifts/:id/inspection-report', authenticateToken, upload.single('p
             $set: {
                 lastInspectionDate: reportData.date,
                 nextInspectionDate: (req.body.nextInspectionDate && req.body.nextInspectionDate !== 'undefined')
-                    ? (() => { const d = new Date(req.body.nextInspectionDate); return isNaN(d) ? calcNextInspection() : d.toISOString(); })()
+                    ? (() => { const d = new Date(req.body.nextInspectionDate); return isNaN(d) ? calcNextInspection() : d; })()
                     : calcNextInspection(),
                 inspectionStatus: resolvedStatus,
                 ...(reportData.status !== 'failed' ? {
@@ -6021,13 +6019,13 @@ app.post('/api/lifts/:id/confirm-inspection-from-pdf', authenticateToken, async 
             } else {
                 d.setFullYear(d.getFullYear() + 2); // Passed clean: 2 years
             }
-            return d.toISOString();
+            return d; // nextInspectionDate is a Date in the schema — keep it a real Date
         };
 
-        let nextDateISO = calcNext();
+        let nextDate = calcNext();
         if (nextInspectionDate) {
             const nd = new Date(nextInspectionDate);
-            if (!isNaN(nd)) nextDateISO = nd.toISOString();
+            if (!isNaN(nd)) nextDate = nd;
         }
 
         const reportData = {
@@ -6050,7 +6048,7 @@ app.post('/api/lifts/:id/confirm-inspection-from-pdf', authenticateToken, async 
 
         const setFields = {
             lastInspectionDate: inspectionDateISO,
-            nextInspectionDate: nextDateISO,
+            nextInspectionDate: nextDate,
             inspectionStatus: resolvedStatus === 'passed' ? 'active' : 'needs_attention',
             updatedAt: new Date().toISOString()
         };
@@ -6125,12 +6123,14 @@ app.patch('/api/lifts/:id/inspection-report/:index', authenticateToken, async (r
         }
         if (nextInspectionDate) {
             const d = new Date(nextInspectionDate);
-            if (!isNaN(d)) { entry.nextInspectionDate = d.toISOString(); entry.validUntil = entry.nextInspectionDate; }
+            // nextInspectionDate/validUntil are Date fields in the schema — keep them real Dates,
+            // not ISO strings (mixed types silently broke overdue-inspection queries).
+            if (!isNaN(d)) { entry.nextInspectionDate = d; entry.validUntil = d; }
         } else if (!entry.nextInspectionDate && entry.inspectionDate && (status || entry.status) === 'passed') {
             const d = new Date(entry.inspectionDate);
             d.setFullYear(d.getFullYear() + 2);
-            entry.nextInspectionDate = d.toISOString();
-            entry.validUntil = entry.nextInspectionDate;
+            entry.nextInspectionDate = d;
+            entry.validUntil = d;
         }
         if (inspector !== undefined) entry.inspector = inspector;
         if (notes !== undefined) entry.notes = notes;
@@ -6148,7 +6148,10 @@ app.patch('/api/lifts/:id/inspection-report/:index', authenticateToken, async (r
         if (sorted.length > 0) {
             const latest = sorted[0];
             setFields.lastInspectionDate = latest.inspectionDate || latest.date || null;
-            setFields.nextInspectionDate = latest.validUntil || latest.nextInspectionDate || null;
+            // Coerce to a real Date in case an older history entry still holds an ISO string
+            const _vu = latest.validUntil || latest.nextInspectionDate || null;
+            const _vuDate = _vu ? new Date(_vu) : null;
+            setFields.nextInspectionDate = (_vuDate && !isNaN(_vuDate)) ? _vuDate : null;
             setFields.inspectionStatus = latest.status || 'none';
             if (latest.status === 'passed' && setFields.lastInspectionDate) {
                 setFields.licenseDate = setFields.lastInspectionDate;
@@ -6208,11 +6211,13 @@ app.delete('/api/lifts/:id/inspection-report/:index', authenticateToken, require
                 newStatus = latest.status || 'none';
                 const vu = latest.validUntil || latest.nextInspectionDate;
                 if (vu) {
-                    newNextDate = vu;
+                    // Coerce to a real Date in case an older history entry still holds an ISO string
+                    const vuDate = new Date(vu);
+                    newNextDate = isNaN(vuDate) ? null : vuDate;
                 } else if (newLastDate && newStatus === 'passed') {
                     const d = new Date(newLastDate);
                     d.setFullYear(d.getFullYear() + 2);
-                    newNextDate = d.toISOString();
+                    newNextDate = d; // nextInspectionDate is a Date in the schema
                 }
             }
         }
@@ -6544,12 +6549,30 @@ app.delete('/api/lifts/:id', authenticateToken, async (req, res) => {
 // 📄 LIFT DOCUMENTS MANAGEMENT
 // ========================================
 
+// 🔒 :id vai directamente para path.join() como nome de directoria no storage
+// do multer abaixo. Sem esta validação, um :id como "..%2f..%2fassets%2fjs"
+// fazia o multer criar directorias e escrever o ficheiro carregado em qualquer
+// ponto do projecto — incluindo pastas servidas estaticamente. Tem de correr
+// ANTES do multer, porque o multer já escreve o ficheiro em disco antes de o
+// handler da rota chegar a ver o pedido.
+function requireValidLiftId(req, res, next) {
+    if (!isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'ID de elevador inválido' });
+    }
+    next();
+}
+
 // Multer конфігурація для документів ліфтів
 const liftDocStorage = multer.diskStorage({
     destination: async (req, file, cb) => {
         const liftId = req.params.id;
+        // Defesa em profundidade: se algum dia esta storage for reutilizada numa
+        // rota sem requireValidLiftId, recusar em vez de sair de uploads/lifts.
+        if (!isValidObjectId(liftId)) {
+            return cb(new Error('ID de elevador inválido'), null);
+        }
         const uploadDir = path.join(__dirname, 'uploads', 'lifts', liftId);
-        
+
         try {
             await fs.mkdir(uploadDir, { recursive: true });
             cb(null, uploadDir);
@@ -6595,7 +6618,7 @@ const uploadLiftDoc = multer({
 });
 
 // POST /api/lifts/:id/documents - завантаження документа
-app.post('/api/lifts/:id/documents', authenticateToken, uploadLiftDoc.single('document'), async (req, res) => {
+app.post('/api/lifts/:id/documents', authenticateToken, requireValidLiftId, uploadLiftDoc.single('document'), async (req, res) => {
     try {
         const { ObjectId } = require('mongodb');
         const liftId = new ObjectId(req.params.id);
@@ -7087,7 +7110,11 @@ app.post('/api/municipalities', authenticateToken, async (req, res) => {
         if (existing) {
             return res.status(409).json({ success: false, message: `Município "${name}" já existe no cadastro (ID: ${existing.id})`, data: existing });
         }
-        const existingOverride = await db.collection('municipality_overrides').findOne({ name: { $regex: new RegExp(`^${name}$`, 'i') } });
+        // 🔒 `name` vem do corpo do pedido — sem escapar, é compilado como regex
+        // (ex.: "(a+)+$" provoca backtracking catastrófico e bloqueia o event
+        // loop). Mesmo escape já usado nas chamadas vizinhas desta rota.
+        const escapedName = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const existingOverride = await db.collection('municipality_overrides').findOne({ name: { $regex: new RegExp(`^${escapedName}$`, 'i') } });
         if (existingOverride) {
             const clean = { ...existingOverride };
             delete clean._id;
@@ -17296,10 +17323,9 @@ app.post('/api/agent/dismiss-all', authenticateToken, requireRole('admin', 'disp
 
         // 2. Also insert rejected records for live-scan overdue lifts so they are
         //    suppressed for 30 days (recentlyRejected logic in getPendingNotifications)
-        const todayISO = now.toISOString();
         const overdueLifts = await db.collection('lifts').find({
             $or: [
-                { nextInspectionDate: { $lt: todayISO, $ne: null, $exists: true } },
+                { nextInspectionDate: { $lt: now, $ne: null, $exists: true } },
                 { nextInspectionDate: null },
                 { nextInspectionDate: { $exists: false } }
             ],

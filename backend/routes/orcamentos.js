@@ -560,7 +560,7 @@ router.get('/my', authenticate, authorizeRoles('client'), async (req, res) => {
 });
 
 // POST /api/orcamentos/:id/resposta - Cliente aprova ou rejeita o orçamento
-router.post('/:id/resposta', authenticate, async (req, res) => {
+router.post('/:id/resposta', authenticate, authorizeRoles('client'), async (req, res) => {
     try {
         const { status, observacao } = req.body;
         if (!['aprovado', 'rejeitado'].includes(status)) {
@@ -747,7 +747,7 @@ router.get('/stats/dashboard', authenticate, authorizeRoles('admin', 'dispatcher
 });
 
 // GET /api/orcamentos/:id/pdf - Download autenticado do PDF (admin/dispatcher/cliente)
-router.get('/:id/pdf', authenticate, async (req, res) => {
+router.get('/:id/pdf', authenticate, authorizeRoles('admin', 'dispatcher', 'client'), async (req, res) => {
     try {
         const orcamento = await Orcamento.findById(req.params.id);
         if (!orcamento) {
@@ -770,7 +770,7 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
 });
 
 // GET /api/orcamentos/:id - Detalhe do orçamento
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorizeRoles('admin', 'dispatcher', 'client'), async (req, res) => {
     try {
         const orcamento = await Orcamento.findById(req.params.id)
             .populate('criadoPor', 'name email');

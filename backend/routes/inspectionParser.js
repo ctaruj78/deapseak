@@ -421,7 +421,7 @@ router.post('/parse-inspection-pdf', authenticate, authorizeRoles('admin', 'disp
                 if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
                 return res.status(422).json({
                     success: false,
-                    message: 'Não foi possível ler o texto do PDF. Possivelmente é uma imagem digitalizada sem текстового шару ou пошкоджений.',
+                    message: 'Não foi possível ler o texto do PDF. Possivelmente é uma imagem digitalizada sem camada de texto ou o ficheiro está danificado.',
                     details: parsed?.error || null
                 });
             }

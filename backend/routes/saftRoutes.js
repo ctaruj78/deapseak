@@ -11,10 +11,20 @@ const router = express.Router();
 const saftDir = path.join(__dirname, '../../uploads/saft');
 if (!fs.existsSync(saftDir)) fs.mkdirSync(saftDir, { recursive: true });
 
+// A extensão guardada nunca pode vir de file.originalname — esse nome é
+// escolhido livremente por quem faz o upload, pelo que um filename="x.html"
+// com Content-Type: text/xml passava o fileFilter e ficava em disco como
+// .html. Mesmo padrão de backend/middleware/upload.js: extensão derivada do
+// mimetype validado. Um SAF-T é sempre XML.
+const SAFT_MIME_TO_EXT = {
+    'text/xml': '.xml',
+    'application/xml': '.xml'
+};
+
 const uploadXml = multer({
     storage: multer.diskStorage({
         destination: (req, file, cb) => cb(null, saftDir),
-        filename:    (req, file, cb) => cb(null, `saft-${Date.now()}${path.extname(file.originalname)}`),
+        filename:    (req, file, cb) => cb(null, `saft-${Date.now()}${SAFT_MIME_TO_EXT[file.mimetype] || '.xml'}`),
     }),
     fileFilter: (req, file, cb) => {
         const ok = file.mimetype === 'text/xml'

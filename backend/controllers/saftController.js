@@ -13,6 +13,20 @@ const ALERT_COOLDOWN_DAYS = 30;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
+// record.filename é o nome escolhido por quem faz o upload. Guardar o ficheiro
+// com esse nome deixava ficar um "payload.html" dentro de uploads/saft — um
+// documento HTML servido a partir da própria origem da app a qualquer sessão
+// válida. O nome em disco passa a ser sempre sanitizado e sempre .xml; o nome
+// original continua guardado no registo, apenas para ser mostrado na UI.
+const saftStoredFileName = (filename) => {
+    const base = path.basename(String(filename || ''))
+        .replace(/\.[^.]*$/, '')            // descartar a extensão do cliente
+        .replace(/[^A-Za-z0-9._-]/g, '_')   // só caracteres seguros
+        .replace(/^[._]+/, '')              // nada de ficheiros ocultos
+        .slice(0, 100);
+    return `${base || 'saft'}.xml`;
+};
+
 const toArray = (v) => {
     if (!v) return [];
     return Array.isArray(v) ? v : [v];
@@ -500,7 +514,7 @@ exports.uploadSaft = async (req, res) => {
         // Move uploaded file to permanent saft storage (for future reprocessing)
         const saftStorageDir = path.join(__dirname, '../../uploads/saft');
         if (!fs.existsSync(saftStorageDir)) fs.mkdirSync(saftStorageDir, { recursive: true });
-        const storedPath = path.join(saftStorageDir, path.basename(record.filename || `saft-${Date.now()}.xml`));
+        const storedPath = path.join(saftStorageDir, saftStoredFileName(record.filename));
         try { fs.renameSync(filePath, storedPath); } catch (_) { try { fs.unlinkSync(filePath); } catch (__) {} }
 
         res.json({
@@ -958,10 +972,15 @@ exports.deleteImport = async (req, res) => {
         // remove uploaded XML file if it exists
         // Segurança: basename evita path traversal se filename contiver '../'
         try {
-            const safeName = path.basename(record.filename || '');
-            if (safeName) {
-                const xmlPath = path.join(__dirname, '../../uploads/saft', safeName);
-                if (fs.existsSync(xmlPath)) fs.unlinkSync(xmlPath);
+            const saftDir = path.join(__dirname, '../../uploads/saft');
+            // Nome actual (sempre .xml sanitizado) + o nome legado dos registos
+            // guardados antes desta correcção, para que esses também sejam limpos.
+            const candidates = new Set([saftStoredFileName(record.filename)]);
+            const legacy = path.basename(String(record.filename || ''));
+            if (legacy) candidates.add(legacy);
+            for (const name of candidates) {
+                const xmlPath = path.join(saftDir, name);
+                if (path.dirname(xmlPath) === saftDir && fs.existsSync(xmlPath)) fs.unlinkSync(xmlPath);
             }
         } catch (_) {}
         await record.deleteOne();

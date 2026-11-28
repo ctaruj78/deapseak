@@ -684,7 +684,7 @@ router.get('/by-proposta/:propostaId', authenticate, authorizeRoles('admin', 'di
 });
 
 // GET /api/contratos-manutencao/:id/pdf
-router.get('/:id/pdf', authenticate, async (req, res) => {
+router.get('/:id/pdf', authenticate, authorizeRoles('admin', 'dispatcher', 'client'), async (req, res) => {
     try {
         const contrato = await ContratoManutencao.findById(req.params.id).lean();
         if (!contrato) return res.status(404).json({ success: false, message: 'Contrato não encontrado' });
@@ -704,7 +704,7 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
 });
 
 // GET /api/contratos-manutencao/:id
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorizeRoles('admin', 'dispatcher', 'client'), async (req, res) => {
     try {
         const contrato = await ContratoManutencao.findById(req.params.id).populate('criadoPor', 'name email').lean();
         if (!contrato) return res.status(404).json({ success: false, message: 'Contrato não encontrado' });

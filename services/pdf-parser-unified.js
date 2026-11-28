@@ -263,7 +263,10 @@ function getStatsFromViolations(violations = []) {
         total: violations.length,
         critical: violations.filter((v) => v.classification === 'C1').length,
         medium: violations.filter((v) => v.classification === 'C2').length,
-        low: violations.filter((v) => v.classification === 'C3').length
+        low: violations.filter((v) => v.classification === 'C3').length,
+        // 'REVIEW' = classification could not be determined (e.g. BV/CML table parser found
+        // no C1/C2/C3 header nearby) — must never be silently dropped into a pass/fail bucket.
+        review: violations.filter((v) => v.classification === 'REVIEW').length
     };
 }
 
@@ -375,6 +378,7 @@ function applyUnifiedPostProcessing(result) {
     const c2StarEvidence = statusInfo.hasApprovedC2Star;
     const hasC1 = stats.critical > 0;
     const hasC2 = stats.medium > 0;
+    const hasUnclassified = stats.review > 0;
 
     let passed;
     let certType;
@@ -390,12 +394,35 @@ function applyUnifiedPostProcessing(result) {
                                 /com\s+cláusulas?\s+C2(?!\*)/i.test(_resultScope);
 
     if (hasC1) {
+        // Already the worst case (immobilization) — an unclassified violation elsewhere
+        // can't make the outcome any more severe, so no need to downgrade to 'conditional'.
         passed = false;
         certType = 'immobilization';
+    } else if (hasUnclassified) {
+        // Fail-closed: the BV/CML table parser found a violation but could not tell whether
+        // it's C1/C2/C3 (see pdf-parser-bureau-veritas.js ~line 923 — used to default to
+        // 'C2', silently understating a possible C1). Checked BEFORE the hasC2 branch: even
+        // if some violations were confirmed C2, an unclassified one could still be a C1 that
+        // would need a much shorter deadline — never guess a severity that drives the legal
+        // deadline. Flag the whole report for manual review instead. Reuses the existing
+        // 'conditional' status/certType convention (see backend/routes/inspectionParser.js:504,
+        // which maps passed=null to status 'conditional') rather than inventing a new one.
+        passed = null;
+        certType = 'conditional';
     } else if (hasC2 || explicitReprovadoC2) {
         const isApprovedC2Star = c2StarEvidence && statusInfo.status === 'approved' && !explicitReprovadoC2;
         passed = Boolean(isApprovedC2Star);
         certType = isApprovedC2Star ? 'cert_2_years' : 'reinspection';
+    } else if (statusInfo.status === 'unknown' && stats.total === 0) {
+        // Fail-closed: no clause counts extracted AT ALL (not even C3) AND no explicit
+        // "Aprovado"/"Reprovado" text found — we genuinely could not classify this report
+        // (e.g. missing/garbled text layer). Flag for manual review instead of silently
+        // granting a 2-year certificate.
+        // NOTE: when C3 violations WERE extracted, we fall through to the `else` branch below
+        // — per DL 320/2002, C3-only findings never fail a report, so a clause-count-based
+        // pass is legitimate even without explicit "Aprovado" text.
+        passed = null;
+        certType = 'conditional';
     } else {
         passed = statusInfo.status !== 'failed';
         certType = passed ? 'cert_2_years' : (statusInfo.hasExplicitImmobilization ? 'immobilization' : 'reinspection');
@@ -412,6 +439,11 @@ function applyUnifiedPostProcessing(result) {
             // Plain C2 per DL 320/2002: 30 days to request reinspection
             // (report usually contains "Requerer Inspeção Periódica até:" which overrides this)
             next.setUTCDate(next.getUTCDate() + 30);
+        } else if (certType === 'conditional') {
+            // Unknown/unclear outcome — short fallback deadline forces a re-check soon
+            // instead of a full 2-year grant. Matches the 90-day "unclear" fallback used
+            // in backend/routes/inspectionParser.js's calcValidUntil().
+            next.setUTCDate(next.getUTCDate() + 90);
         } else {
             // cert_2_years: clean cert, C3 only, or C2* with Despacho 17/2022
             next.setUTCMonth(next.getUTCMonth() + 24);
@@ -419,7 +451,9 @@ function applyUnifiedPostProcessing(result) {
         validUntil = next.toISOString();
     }
 
-    const finalReportType = passed ? (stats.low > 0 ? 'approved_with_c3' : 'certificate') : 'failed';
+    const finalReportType = passed === null
+        ? 'pending_review'
+        : (passed ? (stats.low > 0 ? 'approved_with_c3' : 'certificate') : 'failed');
 
     result.violations = cleanedViolations;
     result.stats = stats;
@@ -604,7 +638,13 @@ async function parseReport(filePath, opts = {}) {
     } catch (error) {
         console.error('❌ Unified parser error:', error.message);
         try {
-            return await pdfParserEnhanced.parsePDF(filePath);
+            const fallbackResult = await pdfParserEnhanced.parsePDF(filePath);
+            // Bug fix (2026-09-15, finding #5): this catch-block fallback used to return
+            // pdfParserEnhanced's raw output directly, bypassing applyUnifiedPostProcessing —
+            // meaning passed/certType/validUntil/stats.review were never computed and the
+            // fail-closed logic added for findings #2/#3 never ran for reports that reach
+            // this path. Route it through post-processing like every other path.
+            return applyUnifiedPostProcessing(fallbackResult);
         } catch (fallbackError) {
             return {
                 success: false,
@@ -630,5 +670,8 @@ module.exports = {
     parseReport,
     detectFormat,
     cleanupFile,
-    parsePDF: parseReport
+    parsePDF: parseReport,
+    // Exported for targeted regression testing (see scripts/test-parsers.js) of the
+    // unknown/unparseable-status fail-closed branch — not used by any production caller.
+    applyUnifiedPostProcessing
 };

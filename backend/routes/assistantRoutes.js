@@ -49,6 +49,37 @@ router.post('/learning/feedback', (req, res) => {
     return res.status(400).json({ ok: false, error: 'question and answer are required' });
   }
 
+  // Esta rota escreve directamente num ficheiro em disco que cresce sem fim.
+  // Sem limite de tamanho, qualquer sessão válida podia encher o disco com
+  // poucos pedidos (o body parser aceita 2 MB por pedido). Limites na linha
+  // dos já usados noutros campos de texto livre da app (300 para campos
+  // curtos, 5000 para descrições).
+  const LIMITS = { question: 2000, answer: 5000, feedbackText: 2000, source: 100, model: 100, provider: 100 };
+  for (const [field, max] of Object.entries(LIMITS)) {
+    const value = body[field];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string') {
+      return res.status(400).json({ ok: false, error: `${field} must be a string` });
+    }
+    if (value.length > max) {
+      return res.status(400).json({ ok: false, error: `${field} exceeds maximum length of ${max} characters` });
+    }
+  }
+
+  const MAX_TAGS = 20;
+  const MAX_TAG_LENGTH = 50;
+  if (body.tags !== undefined) {
+    if (!Array.isArray(body.tags)) {
+      return res.status(400).json({ ok: false, error: 'tags must be an array' });
+    }
+    if (body.tags.length > MAX_TAGS) {
+      return res.status(400).json({ ok: false, error: `tags exceeds maximum of ${MAX_TAGS} entries` });
+    }
+    if (body.tags.some(t => typeof t !== 'string' || t.length > MAX_TAG_LENGTH)) {
+      return res.status(400).json({ ok: false, error: `each tag must be a string of at most ${MAX_TAG_LENGTH} characters` });
+    }
+  }
+
   const entry = learningStore.appendFeedback({
     question: body.question,
     answer: body.answer,
