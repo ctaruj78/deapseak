@@ -225,6 +225,31 @@ Output ONLY the raw extracted text. No preamble, no explanation.`;
 }
 
 /**
+ * OCR local gratuito (Tesseract, sem limites de quota). Fallback quando o Gemini falha/está sem quota.
+ * Requer: tesseract-ocr + tesseract-ocr-por (apt).
+ */
+function extractTextWithTesseract(images) {
+    const tmpDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'tess-'));
+    try {
+        const pages = [];
+        images.forEach((img, i) => {
+            const f = path.join(tmpDir, `p${i + 1}.png`);
+            fsSync.writeFileSync(f, Buffer.from(img.base64, 'base64'));
+            // --psm 6: bloco uniforme de texto (mantém linhas de tabela); por+eng
+            const r = spawnSync('tesseract', [f, 'stdout', '-l', 'por+eng', '--psm', '6'], { timeout: 120000, maxBuffer: 20 * 1024 * 1024 });
+            if (r.error) throw new Error(`tesseract: ${r.error.message}`);
+            if (r.status !== 0) throw new Error(`tesseract exit ${r.status}: ${r.stderr?.toString().slice(0, 200)}`);
+            pages.push(r.stdout.toString());
+        });
+        const text = pages.join('\n');
+        console.log(`   ✅ Tesseract extracted ${text.length} characters`);
+        return text;
+    } finally {
+        try { fsSync.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+    }
+}
+
+/**
  * ГОЛОВНА ФУНКЦІЯ: OCR сканованого PDF
  * Використовується як fallback коли pdf-parse повертає мало тексту
  * 
@@ -235,15 +260,6 @@ Output ONLY the raw extracted text. No preamble, no explanation.`;
  */
 async function ocrPDF(pdfPath, apiKey, maxPages = 10) {
     try {
-        if (!apiKey) {
-            return {
-                success: false,
-                text: '',
-                method: 'ocr_skipped',
-                error: 'GEMINI_API_KEY not configured'
-            };
-        }
-
         // Перевіряємо кеш по хешу файлу
         const fileHash = _fileHash(pdfPath);
         const cacheKey = fileHash ? `ocr:${fileHash}` : null;
@@ -266,13 +282,22 @@ async function ocrPDF(pdfPath, apiKey, maxPages = 10) {
             };
         }
         
-        // Витягуємо текст через Gemini Vision
-        const text = await extractTextWithGemini(images, apiKey);
-        
+        // Gemini Vision primeiro (melhor qualidade); se falhar (quota 429, sem chave) → Tesseract local
+        let text, method;
+        try {
+            if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
+            text = await extractTextWithGemini(images, apiKey);
+            method = 'gemini_vision_ocr';
+        } catch (gErr) {
+            console.warn(`⚠️ Gemini OCR failed (${String(gErr.message).split('\n')[0].slice(0, 120)}) — fallback Tesseract`);
+            text = extractTextWithTesseract(images);
+            method = 'tesseract_ocr';
+        }
+
         const ocrResult = {
             success: true,
             text: text,
-            method: 'gemini_vision_ocr',
+            method,
             pagesProcessed: images.length
         };
 
@@ -392,5 +417,6 @@ module.exports = {
     ocrPDF,
     pdfToImages,
     extractTextWithGemini,
+    extractTextWithTesseract,
     extractStructuredWithGemini
 };

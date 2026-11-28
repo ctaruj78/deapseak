@@ -133,6 +133,14 @@ async function run() {
             const newCounts     = countViolations(newViolations);
             const oldCounts     = countViolations(entry.violations);
 
+            // Guarda: o parser não leu nada (OCR falhou) mas o histórico tinha violações → não apagar
+            if ((entry.violations || []).length > 0 && newViolations.length === 0 && parsed.certType === 'conditional') {
+                skipped++;
+                console.log(`  ⛔ ${mn}  [${entry.date ? new Date(entry.date).toISOString().slice(0, 10) : '?'}]  PDF ilegível/OCR sem resultado — mantido (${path.basename(pdfAbsPath)})`);
+                newHistory.push(entry);
+                continue;
+            }
+
             const changed =
                 newCounts.c1 !== oldCounts.c1 ||
                 newCounts.c2 !== oldCounts.c2 ||
