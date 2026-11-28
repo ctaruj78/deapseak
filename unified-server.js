@@ -160,9 +160,10 @@ async function nominatimRequest(url) {
 }
 
 // ── Google Maps Geocoding API (primary) ─────────────────
+let googleGeocodeDisabledUntil = 0;
 async function geocodeWithGoogle(queryStr) {
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!apiKey) return null;
+    if (!apiKey || Date.now() < googleGeocodeDisabledUntil) return null;
     // Cache Google results too (24h, same cache as Nominatim) — Google Geocoding is
     // billed per request, so repeat "Corrigir coordenadas" runs on the same address
     // must not re-charge the quota until something actually changes.
@@ -174,7 +175,13 @@ async function geocodeWithGoogle(queryStr) {
         if (!resp.ok) return null;
         const data = await resp.json();
         if (data.status !== 'OK' || !data.results || data.results.length === 0) {
-            console.warn(`⚠️ Google Maps geocode status: ${data.status} for "${queryStr}"`);
+            if (data.status === 'REQUEST_DENIED' || data.status === 'OVER_QUERY_LIMIT') {
+                // Chave sem billing/restrita: não insistir a cada morada, pausar 1h
+                googleGeocodeDisabledUntil = Date.now() + 60 * 60 * 1000;
+                console.warn(`⚠️ Google Maps geocode ${data.status} — desativado 1h, a usar Nominatim. ${data.error_message || ''}`);
+            } else {
+                console.warn(`⚠️ Google Maps geocode status: ${data.status} for "${queryStr}"`);
+            }
             return null;
         }
         const best = data.results[0];
@@ -650,7 +657,7 @@ async function connectMongo() {
                 // municipalNumber: índice já criado pelo unique:true no Mongoose model
                 // requests: статус + дата (найчастіший запит)
                 db.collection('inspections').createIndex({ archived: 1, createdAt: -1 }, { background: true }),
-                db.collection('inspections').createIndex({ numero: 1 }, { background: true }),
+                db.collection('inspections').createIndex({ numero: 1 }, { background: true, unique: true }),
                 db.collection('inspections').createIndex({ liftId: 1, createdAt: -1 }, { background: true }),
                 db.collection('requests').createIndex({ status: 1, createdAt: -1 }, { background: true }),
                 db.collection('requests').createIndex({ clientEmail: 1, status: 1 }, { background: true }),
@@ -714,6 +721,8 @@ if (!process.env.JWT_SECRET) {
 }
 const JWT_SECRET = process.env.JWT_SECRET;
 const { generateToken, generateRefreshToken } = require('./backend/middleware/auth');
+
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
 
 // API маршрути
 app.get('/api/health', async (req, res) => {
@@ -11624,7 +11633,7 @@ const DL58_REFERENCE = (() => {
 })();
 
 // Regra única sobre prazos de C2 (Despacho 27/DGEG/2024 só revoga os Despachos 17/2022 e 18/2022)
-const C2_RULE_PT = 'O prazo de correção de C2 é o indicado no relatório da entidade inspetora. Não existe um prazo único de 2 anos: o prazo de 2 anos para C2* pertencia ao Despacho 17/2022, revogado pelo Despacho 27/DGEG/2024 (24/09/2024), que não indica que prazo passa a aplicar-se; em caso de dúvida, confirmar com a EIIE ou a DGEG.';
+const C2_RULE_PT = 'O prazo de correção de C2 é o indicado no relatório da entidade inspetora. Não existe um prazo único de 2 anos: o prazo de 2 anos para C2* pertencia ao Despacho 17/2022, revogado pelo Despacho 27/DGEG/2024 (24/09/2024), que não indica que prazo passa a aplicar-se; em caso de dúvida, confirmar com a EIIE ou a DGEG. Nunca indiques "30 dias", "2 anos" ou qualquer outro prazo como regra geral para C2.';
 
 
 function getSystemPromptForRole(role, username) {
@@ -12799,7 +12808,7 @@ async function callGeminiAI(message, role, username, regulationsContext = null, 
         const systemPrompt = getSystemPromptForRole(role, username);
 
         const contextualPrompt = buildAIUserPrompt(message, regulationsContext, reportTextContext, 50000, dbContext);
-        const geminiModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+        const geminiModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
         let lastErr;
         for (const modelName of geminiModels) {
             try {
@@ -13070,7 +13079,7 @@ async function _callDeepSeekAI(messages) {
 
 // Helper: IA para visitantes/website. Ordem (AI_PROVIDER=auto): Gemini → Groq → Ollama (local, por último) → DeepSeek
 async function _guestGemini(prompt, _temp) {
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+    const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
     let lastErr;
     for (let i = 0; i < models.length; i++) {
         const modelName = models[i];
@@ -13610,7 +13619,7 @@ app.post('/api/ai/chat/stream', authenticateToken, aiLimiter, async (req, res) =
         if (streamKb) streamDbContext = [streamDbContext, streamKb.text].filter(Boolean).join('\n\n');
         const contextualPrompt = buildAIUserPrompt(message, null, reportText, 50000, streamDbContext);
 
-        const streamModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+        const streamModels = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
         let streamResult = null;
         let usedModel = streamModels[0];
         for (const modelName of streamModels) {
@@ -14398,16 +14407,19 @@ app.post('/api/ai/law-question', authenticateToken, async (req, res) => {
         console.log('⚖️ Law question:', question, 'from', req.user.username);
 
         // Load and query AI knowledge base
-        const kb = await AIKnowledgeBase.load();
-        const result = await kb.answerQuestion(question);
+        // Mesmo pipeline fundamentado do chat (artigos verificados + regras), sem respostas antigas hardcoded
+        const guestAI = require('./services/guest-ai');
+        const ctx = await guestAI.buildContext(db, String(question));
+        const prompt = guestAI.buildSiteChatPrompt(String(question), ctx, []);
+        const answerText = _cleanSiteReply(await _callGuestAI(prompt, { temperature: 0.2 }));
 
         res.json({
             success: true,
             data: {
                 question,
-                answer: result.answer,
-                confidence: result.confidence,
-                sources: result.sources,
+                answer: answerText,
+                confidence: ctx.sources && ctx.sources.length ? 'grounded' : 'low',
+                sources: ctx.sources || [],
                 timestamp: new Date().toISOString()
             }
         });

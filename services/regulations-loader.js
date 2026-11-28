@@ -10,7 +10,7 @@
  * 3. DL 295/98 - Marcação CE
  * 4. DR 13/80 - Requisitos técnicos
  * 5. Directiva 95/16/CE - Directiva EU
- * 6. Portaria 344/93 - Procedimentos inspeção
+ * (6. Portaria 344/93 removida — conteúdo não verificado)
  * 7. Despacho 17/2022 - REVOGADO (pelo Despacho 27/DGEG/2024)
  * 8. Despacho 27/2024 - Revoga os Despachos 17/2022 e 18/2022 (não define novos prazos)
  * 9. DL 163/2006 - Certificação técnicos
@@ -48,7 +48,7 @@ class RegulationsLoader {
             'decreto-lei-295-98.json',
             'decreto-regulamentar-13-80.json',
             'directiva-95-16-ce.json',
-            'portaria-344-93.json',
+            // portaria-344-93.json REMOVIDO (2026-11-28): conteúdo não verificado/contraditório (periodicidade anual/bienal inventada; cita DL de 2002 numa portaria de 1993)
             'despacho-17-2022.json',         // ⚠️ REVOGADO por 27/2024!
             'despacho-27-2024.json',         // 🆕 CRÍTICO: Revoga 17/2022!
             'decreto-lei-163-2006.json',     // 🆕
@@ -186,7 +186,7 @@ class RegulationsLoader {
                 deadline: 'Imobilização imediata',
                 action: 'DESATIVAR ELEVADOR IMEDIATAMENTE',
                 legalConsequence: 'Responsabilidade criminal em caso de acidente',
-                reference: 'Portaria 344/93, Art. 6º'
+                reference: 'Classificação C1/C2/C3 dos relatórios das EIIE (DL 320/2002)'
             },
             C2: {
                 name: 'Cláusula Tipo 2',
@@ -203,7 +203,7 @@ class RegulationsLoader {
                 deadline: 'Até próxima inspeção periódica',
                 action: 'Incluir em manutenção programada',
                 legalConsequence: 'Advertência possível',
-                reference: 'Portaria 344/93, Art. 6º'
+                reference: 'Classificação C1/C2/C3 dos relatórios das EIIE (DL 320/2002)'
             }
         };
     }

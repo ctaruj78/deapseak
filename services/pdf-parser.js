@@ -357,7 +357,7 @@ const classificationInfo = {
         action: 'DESATIVAR ELEVADOR IMEDIATAMENTE',
         deadline: '0 dias (imobilização imediata)',
         legalConsequence: 'Responsabilidade criminal em caso de acidente',
-        reference: 'Portaria 344/93 Art. 6º + DL 320/2002'
+        reference: 'DL 320/2002; classificação C1/C2/C3 da EIIE'
     },
     'C2': {
         level: 'MODERADO',
@@ -367,8 +367,8 @@ const classificationInfo = {
         action: 'Correção necessária no prazo estabelecido',
         deadline: 'Prazo indicado no relatório da entidade inspetora',
         additionalInfo: '⚠️ ATENÇÃO: Despacho 17/2022 (2 anos) foi REVOGADO pelo Despacho 27/2024 em 24/09/2024',
-        legalConsequence: 'Coima €2.000-€15.000 se não corrigido no prazo',
-        reference: 'Portaria 344/93, Art. 6º e 7º | Decreto-Lei 320/2002'
+        legalConsequence: 'Ver DL 320/2002, art. 13.º (contra-ordenações)',
+        reference: 'DL 320/2002; Despacho 27/DGEG/2024'
     },
     'C3': {
         level: 'LEVE',
@@ -378,7 +378,7 @@ const classificationInfo = {
         action: 'Incluir em próxima manutenção',
         deadline: 'Até próxima inspeção periódica',
         legalConsequence: 'Advertência possível',
-        reference: 'Portaria 344/93 Art. 6º'
+        reference: 'Classificação C1/C2/C3 da EIIE (DL 320/2002)'
     }
 };
 
@@ -900,7 +900,7 @@ function extractViolations(text) {
             // Шукаємо номер статті поруч
             const articleMatch = context.match(/Art\.?º?\s*(\d+[a-z]?\.?\d*)|artigo\s*(\d+)/i);
             const articleNum = articleMatch ? (articleMatch[1] || articleMatch[2]) : null;
-            if (!articleNum) continue; // skip — no article found, not a real violation
+            if (!articleNum) return; // skip — no article found, not a real violation
             
             // Витягуємо опис після C1/C2/C3
             const afterClass = text.substring(position);

@@ -126,7 +126,6 @@ class AIKnowledgeBase {
 ℹ️ O Despacho 27/2024 apenas revoga; em caso de dúvida confirmar com a EIIE ou a DGEG.
 
 **Legislação aplicável:**
-- Portaria 344/93, Art. 6º e 7º
 - Decreto-Lei 320/2002
 - Decreto 513/70 (elevadores pré-1991)
 
@@ -139,15 +138,14 @@ class AIKnowledgeBase {
 **Responsabilidade:**
 - Proprietário continua responsável pela segurança
 - Correção no prazo definido pelo inspetor
-- Coimas: €2.000 - €15.000 se não corrigido
+- Coimas: ver DL 320/2002, art. 13.º
 
 **Referência Legal:**
 - Despacho 27/2024, publicado 24/09/2024
-- Portaria 344/93
-- Decreto-Lei 320/2002, Art. 20º
+- Decreto-Lei 320/2002, Art. 13.º
             `,
             confidence: 1.0,
-            sources: ['despacho-27-2024', 'portaria-344-93', 'decreto-lei-320-2002']
+            sources: ['despacho-27-2024', 'decreto-lei-320-2002']
         };
     }
 
@@ -311,43 +309,17 @@ https://www.ipac.pt/pesquisa/organismos.asp
         
         return {
             answer: `
-**Coimas e Sanções - Elevadores**
+**Coimas — DL 320/2002, art. 13.º (contra-ordenações)**
 
-**Sem Marcação CE:**
-- €5.000 - €25.000
-- Retirada obrigatória do mercado
+- €250 a €1.000: falta da presença do técnico responsável pela manutenção na inspeção
+- €250 a €5.000: não requerer a inspeção nos prazos previstos
+- €1.000 a €5.000: funcionamento sem contrato de manutenção
+- €2.500 a €7.500: não apresentação de listagens
+- €3.750 a €30.000: exercício da atividade sem quadro mínimo de pessoal
+- €7.500 a €37.500: falta de apólice de seguro
+- €7.500 a €37.500: exercício da atividade sem inscrição na DGEG
 
-**Sem Inspeção Periódica:**
-- €1.000 - €10.000
-- Possível imobilização do elevador
-
-**Sem Manutenção Adequada:**
-- €500 - €5.000
-- Ordem de manutenção imediata
-
-**Não Imobilizar C1:**
-- €2.000 - €15.000
-- Responsabilidade criminal por acidentes
-
-**Não Notificar Acidente:**
-- €3.000 - €20.000
-- Investigação obrigatória
-- Possível processo criminal
-
-**Acidente com Vítimas:**
-- Agravamento até ao dobro
-- Responsabilidade criminal do proprietário
-- Publicação pública da condenação
-- Possível encerramento de instalações
-
-**Entidade Não Acreditada:**
-- €5.000 - €25.000
-- Relatórios considerados nulos
-
-**Referência Legal:**
-- Lei 58/2013, Art. 11º (coimas)
-- Lei 58/2013, Art. 13º (agravamento)
-- Decreto-Lei 320/2002 (infrações específicas)
+Outras coimas (marcação CE, acidentes, etc.) não constam desta base de conhecimento; para esses casos confirmar na legislação aplicável ou com a DGEG.
             `.trim(),
             confidence: 1.0,
             sources: ['lei-58-2013', 'decreto-lei-320-2002']
