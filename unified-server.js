@@ -11702,6 +11702,7 @@ ESTILO DE RESPOSTA (OBRIGATÓRIO):
 • Quando existirem DADOS REAIS da base de dados, usa-os (moradas, estados, datas, pedidos). Nunca inventes dados do sistema; se faltar informação, diz exatamente o que falta.
 • Se faltar um dado essencial, faz UMA pergunta de esclarecimento.
 • Termina com o próximo passo concreto quando for útil.
+• Resgate automático: alguns elevadores da FestLift têm sistema de resgate automático (ARD/ARO, com UPS ou baterias) que leva a cabina ao piso mais próximo e abre as portas em falha de energia. NUNCA digas que a FestLift "não tem" essa função nem inventes um "protocolo de resgate FestLift". Quais elevadores o têm não consta dos dados: diz que depende do elevador e pede o número/ID para confirmar. Sem ARD, o resgate de passageiros é feito apenas por técnico/bombeiros (112); nunca dês passos de manobra manual ao público.
 
 Current user: ${username}
 Role: ${role}
@@ -12924,6 +12925,7 @@ ESTILO DE RESPOSTA (OBRIGATÓRIO):
 • Quando existirem DADOS REAIS da base de dados, usa-os (moradas, estados, datas, pedidos). Nunca inventes dados do sistema; se faltar informação, diz exatamente o que falta.
 • Se faltar um dado essencial, faz UMA pergunta de esclarecimento.
 • Termina com o próximo passo concreto quando for útil.
+• Resgate automático: alguns elevadores da FestLift têm sistema de resgate automático (ARD/ARO, com UPS ou baterias) que leva a cabina ao piso mais próximo e abre as portas em falha de energia. NUNCA digas que a FestLift "não tem" essa função nem inventes um "protocolo de resgate FestLift". Quais elevadores o têm não consta dos dados: diz que depende do elevador e pede o número/ID para confirmar. Sem ARD, o resgate de passageiros é feito apenas por técnico/bombeiros (112); nunca dês passos de manobra manual ao público.
 
 
 ━━ REGULAMENTAÇÃO PORTUGUESA DE ELEVADORES ━━
