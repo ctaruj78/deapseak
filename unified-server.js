@@ -11286,18 +11286,19 @@ function detectArticleByContent(text) {
 }
 
 function getRelatedArticle(category) {
+    // Sem números de artigo/cláusula inventados: só referências genéricas verificáveis
     const articles = {
-        'Segurança de Portas': 'Art. 6.2.1 - DL 163/2006',
-        'Sistema de Travagem': 'Art. 6.3.1 - DL 163/2006',
-        'Sistema de Segurança': 'Art. 6.4 - DL 163/2006',
-        'Cabos e Suspensão': 'Art. 6.5.2 - DL 163/2006',
-        'Iluminação': 'Art. 6.7.3 - DL 163/2006',
-        'UCM': 'Art. 8.1 - DL 163/2006',
-        'Sistema de Alarme': 'Art. 6.8 - DL 163/2006',
-        'Manutenção': 'Art. 12 - Decreto 320/2002',
-        'Documentação': 'Art. 14 - Decreto 320/2002',
-        'Acessibilidade': 'Art. 6.9 - DL 163/2006',
-        'Sinalização': 'Art. 6.7.1 - DL 163/2006'
+        'Segurança de Portas': 'EN 81-20 / EN 81-50',
+        'Sistema de Travagem': 'EN 81-20 / EN 81-50',
+        'Sistema de Segurança': 'EN 81-20 / EN 81-50',
+        'Cabos e Suspensão': 'EN 81-20 / EN 81-50',
+        'Iluminação': 'EN 81-20',
+        'UCM': 'EN 81-20 / EN 81-50',
+        'Sistema de Alarme': 'EN 81-28 / EN 81-20',
+        'Manutenção': 'DL 320/2002',
+        'Documentação': 'DL 320/2002',
+        'Acessibilidade': 'EN 81-70 / DL 163/2006',
+        'Sinalização': 'EN 81-20'
     };
     return articles[category] || 'Regulamentação Geral';
 }
@@ -11322,10 +11323,10 @@ function getRecommendation(category) {
 function getDeadline(severity) {
     const deadlines = {
         'C1': 'Imediato - suspender operação',
-        'C2': '30 dias',
-        'C3': '90 dias'
+        'C2': 'Indicado no relatório da entidade inspetora',
+        'C3': 'Até à próxima inspeção periódica'
     };
-    return deadlines[severity] || '30 dias';
+    return deadlines[severity] || 'Indicado no relatório da entidade inspetora';
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -11583,12 +11584,15 @@ async function buildSmartAIContext(lowerMsg, originalMsg, role, user, db) {
         }
 
         if (wantsStats) {
-            const [totalLifts, totalRequests, overdueInspections] = await Promise.all([
+            const [totalLifts, totalRequests, overdueInspections, brokenLifts, inactiveLifts, noInspDate] = await Promise.all([
                 db.collection('lifts').countDocuments({}),
                 db.collection('requests').countDocuments({ status: { $nin: ['completed','cancelled'] } }),
-                db.collection('lifts').countDocuments({ nextInspectionDate: { $lt: new Date() } })
+                db.collection('lifts').countDocuments({ nextInspectionDate: { $lt: new Date() } }),
+                db.collection('lifts').countDocuments({ status: 'broken' }),
+                db.collection('lifts').countDocuments({ status: 'inactive' }),
+                db.collection('lifts').countDocuments({ status: { $ne: 'inactive' }, nextInspectionDate: { $in: [null] } })
             ]);
-            parts.push(`📊 VISÃO GERAL:\n  Elevadores: ${totalLifts}\n  Pedidos ativos: ${totalRequests}\n  Inspeções vencidas: ${overdueInspections}`);
+            parts.push(`📊 VISÃO GERAL:\n  Elevadores: ${totalLifts}\n  Pedidos ativos: ${totalRequests}\n  Elevadores com estado avariado: ${brokenLifts}\n  Elevadores inativos: ${inactiveLifts}\n  Inspeções vencidas (com data registada): ${overdueInspections}\n  Elevadores SEM data de próxima inspeção registada: ${noInspDate}\n  (Nota: 0 vencidas NÃO significa tudo conforme — indica também os elevadores avariados/inativos e sem data registada.)`);
         }
     }
 
@@ -12427,31 +12431,11 @@ APÓS C1:
 • Colocar em serviço sem nova inspeção após imobilização/selagem não é permitido (DL 320/2002, art.º 11.º) e pode ter consequências penais e contra-ordenacionais
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🏛️ PORTARIA 185/2013 — ACREDITAÇÃO DAS EIIE
+🏛️ ACREDITAÇÃO E RECONHECIMENTO DAS EIIE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Define os requisitos para acreditação e funcionamento das Entidades Inspetoras de Instalações de Elevadores (EIIE).
-
-REQUISITOS DE ACREDITAÇÃO:
-• EIIE acreditada pelo IPAC segundo NP EN ISO/IEC 17020 (organismo de inspeção Tipo A)
-• Seguro de responsabilidade civil mínimo €500.000 por sinistro
-• Prazo de reconhecimento pelo DGEG: validade do certificado IPAC (tipicamente 4 anos)
-• Lista das EIIE reconhecidas publicada no site do DGEG
-
-INDEPENDÊNCIA (requisito central):
-• EIIE NÃO pode ter relação comercial/financeira com a EMIE que mantém o elevador
-• Inspector que fez manutenção num elevador: NÃO pode inspecionar esse ascensor nos 12 meses seguintes
-• Conflito de interesses: declara e impede a atuação
-
-QUALIFICAÇÕES DOS INSPETORES:
-• Formação técnica certificada ≥80h (instalação, manutenção, normas EN 81)
-• Experiência prática ≥2 anos em manutenção ou inspeção de elevadores
-• Formação anual de actualização ≥24h
-
-OBRIGAÇÕES DE REPORTE:
-• Reportar ao DGEG: lista mensal de inspeções + C1 em ≤48h
-• Notificar câmara municipal: C1 e C2 em ≤5 dias úteis
-• Arquivo de relatórios: mínimo 10 anos
+• As EIIE são reconhecidas e controladas pela DGEG (Lei 65/2013); a acreditação é feita pelo IPAC.
+• Requisitos detalhados (qualificações dos inspetores, seguros, prazos de reporte, arquivo) NÃO constam da base verificada: NÃO inventar números de horas, anos, valores ou prazos; remeter para a DGEG/Lei 65/2013.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🔧 NP EN 13015:2003+A1:2009 — MANUTENÇÃO DE ASCENSORES E ESCADAS MECÂNICAS
@@ -14370,11 +14354,7 @@ app.post('/api/ai/consult', authenticateToken, async (req, res) => {
                 answer,
                 question,
                 timestamp: new Date().toISOString(),
-                sources: [
-                    'Decreto-Lei 163/2006',
-                    'Decreto 320/2002',
-                    'Portaria 528/2008'
-                ]
+                sources: ['Decreto-Lei 320/2002']
             }
         });
 

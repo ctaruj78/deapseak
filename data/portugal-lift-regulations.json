@@ -1957,7 +1957,7 @@
           "article": "Art.39.º n.º2",
           "requirement": "Zona de desencravamento: ±30 cm (automáticas) ou ±17 cm (manuais)",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "A 'zona de desencravamento' é a distância em que as portas de patamar podem ser abertas do interior da cabina para nivelamento em caso de emergência. Esta zona está limitada por lei para evitar quedas.",
           "description": "Medir zona de desencravamento: para portas automáticas ≤ 2×30 cm centrados na soleira, para portas manuais ≤ 2×17 cm. Zona excessiva = risco de queda.",
           "common_violations": [
@@ -1982,7 +1982,7 @@
           "article": "Art.24.º",
           "requirement": "Dimensões mínimas da casa das máquinas",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "A casa das máquinas onde estão o motor e os aparelhos de controlo deve ter dimensões mínimas para que os técnicos possam trabalhar em segurança durante a manutenção.",
           "description": "Verificar: altura livre ≥1,80 m; espaço livre à frente dos aparelhos ≥0,75 m; espaço de manobra ≥0,30 m nas zonas de trabalho.",
           "common_violations": [
@@ -1995,7 +1995,7 @@
           "article": "Art.42.º",
           "requirement": "Altura interior da cabina ≥ 2,00 m",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "A cabina deve ter pelo menos 2 metros de altura interior para garantir a segurança e conforto dos utilizadores. Uma cabina baixa representa risco de pancada na cabeça.",
           "description": "Medir altura interior da cabina em pelo menos 3 pontos (cantos e centro). Valor mínimo em qualquer ponto ≥ 2,00 m.",
           "common_violations": [
@@ -2020,7 +2020,7 @@
           "article": "Art.87.º (DR 13/80)",
           "requirement": "Proteção elétrica do motor: sobrecarga, falta de fase e curto-circuito",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "O motor de tração do elevador deve ter proteção elétrica contra sobrecarga, falta de fase e curto-circuito. Sem estas proteções o motor pode queimar ou causar incêndio.",
           "description": "Verificar presença e funcionalidade de: (1) relé térmico de sobrecarga calibrado para corrente nominal do motor, (2) relé de falta de fase, (3) disjuntor de curto-circuito.",
           "common_violations": [
@@ -2033,7 +2033,7 @@
           "article": "Art.93.º",
           "requirement": "Botão STOP vermelho acessível na cabina (cabinas sem portas)",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "Em cabinas sem portas (monta-cargas ou plataformas), deve existir um botão STOP de cor vermelha, claramente identificado, que pode ser acionado em caso de emergência.",
           "description": "Botão vermelho deve estar acima de todos os outros botões de manobra, com designação 'STOP' ou 'PARAR' em letras de pelo menos 10mm, visível e acessível.",
           "common_violations": [
@@ -2046,7 +2046,7 @@
           "article": "Art.94.º",
           "requirement": "Alarme sonoro funcional com bateria de emergência",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "O elevador deve ter um alarme sonoro que funciona mesmo com a corrente cortada (bateria). O alarme deve ser audível na portaria, átrio ou noutro local vigiado para assistência em caso de encarceramento.",
           "description": "Testar alarme: pressionar botão de alarme — deve soar em local vigiado (portaria/átrio). Simular corte de energia — alarme deve continuar a funcionar com bateria recarregável.",
           "common_violations": [
@@ -2059,7 +2059,7 @@
           "article": "Art.95.º",
           "requirement": "Avisos e instruções indeléveis e legíveis na cabina",
           "urgency": "C3",
-          "deadline": "90 dias",
+          "deadline": "Até à próxima inspeção periódica",
           "client_explanation": "A cabina deve ter avisos obrigatórios (carga máxima, número de pessoas, contacto de emergência) com caracteres maiúsculas de pelo menos 10 mm em material durável e cor contrastante.",
           "description": "Verificar: (1) placa de carga máxima em kg e n.º de pessoas, (2) instruções de emergência, (3) caracteres ≥10 mm em maiúsculas, (4) cor contrastante com fundo, (5) material durável/indelével.",
           "common_violations": [
@@ -2072,7 +2072,7 @@
           "article": "Art.102.º",
           "requirement": "Placa de identificação do limitador de velocidade",
           "urgency": "C3",
-          "deadline": "90 dias",
+          "deadline": "Até à próxima inspeção periódica",
           "client_explanation": "O limitador de velocidade — dispositivo que acciona o pára-quedas em caso de sobrevelocidade — deve ter uma placa de identificação com as suas características técnicas para verificação em inspeção.",
           "description": "Verificar placa no limitador de velocidade com: diâmetro do cabo, tipo de limitador, material do cabo, velocidade de atuação. Dados devem corresponder ao projeto aprovado.",
           "common_violations": [
@@ -2085,7 +2085,7 @@
           "article": "Art.103.º",
           "requirement": "Identificação dos circuitos no quadro elétrico da casa das máquinas",
           "urgency": "C3",
-          "deadline": "90 dias",
+          "deadline": "Até à próxima inspeção periódica",
           "client_explanation": "Todos os circuitos elétricos do quadro da casa das máquinas devem estar identificados/etiquetados para que em caso de emergência ou manutenção o técnico possa localizar e desligar o circuito correto.",
           "description": "Verificar etiquetagem de todos os circuitos no quadro elétrico: disjuntores, contactores, relés e bornes devem ter identificação legível e permanente.",
           "common_violations": [
@@ -2098,7 +2098,7 @@
           "article": "Art.111.º (DR 13/80)",
           "requirement": "Vedação da caixa em elevadores antigos (anterior a 1980)",
           "urgency": "C2",
-          "deadline": "30 dias",
+          "deadline": "Indicado no relatório da entidade inspetora",
           "client_explanation": "Nos elevadores instalados antes de 1980, a caixa deve ser vedada em toda a sua altura. Caixas abertas ou parcialmente abertas permitem que objetos caiam sobre a cabina ou pessoas, e propagação de fumo em caso de incêndio.",
           "description": "Verificar vedação da caixa em toda a altura: paredes sólidas ou rede metálica com fio ≥3mm e malha ≤75×75mm. Rede apenas permitida acima de 2,50m dos patamares.",
           "common_violations": [

@@ -81,6 +81,12 @@ class RegulationsLoader {
                 if (fs.existsSync(filePath)) {
                     const content = fs.readFileSync(filePath, 'utf8');
                     const regulation = JSON.parse(content);
+
+                    // Ficheiros marcados como não verificados/errados não entram na base de conhecimento
+                    if (/^NÃO USAR/i.test(String(regulation.verification || ''))) {
+                        console.warn(`⚠️ [regulations] ${filename} ignorado: ${regulation.verification}`);
+                        return;
+                    }
                     
                     // Normalize: support both top-level and nested metadata formats
                     if (!regulation.id && regulation.metadata && regulation.metadata.id) {

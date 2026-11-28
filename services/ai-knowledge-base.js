@@ -225,34 +225,16 @@ ${article.keywords ? `**Palavras-chave:** ${article.keywords.join(', ')}` : ''}
         
         return {
             answer: `
-**Acreditação de Organismos de Inspeção**
+**Acreditação de entidades inspetoras**
 
-**IPAC - Instituto Português de Acreditação**
-- Único organismo nacional de acreditação em Portugal
-- Website: https://www.ipac.pt
+- A acreditação em Portugal é feita pelo IPAC (Instituto Português de Acreditação): https://www.ipac.pt
+- As inspeções periódicas a ascensores são realizadas por entidades inspetoras (EIIE) reconhecidas para o efeito.
+- Para confirmar se uma entidade está acreditada, consultar a lista do IPAC ou a DGEG.
 
-**Requisitos:**
-- ISO/IEC 17020 (organismos de inspeção)
-- ISO/IEC 17021/17024 (organismos de certificação)
-- ISO/IEC 17025 (laboratórios de ensaio)
-
-**⚠️ IMPORTANTE:**
-Inspeções por entidades NÃO acreditadas pelo IPAC são NULAS!
-
-**Consequências:**
-- Relatório sem valor legal
-- Inspeção deve ser repetida
-- Coimas: €5.000 - €25.000 para a entidade
-
-**Verificar lista:**
-https://www.ipac.pt/pesquisa/organismos.asp
-
-**Referência Legal:**
-- Regulamento CE 765/2008, Art. 5º
-- Lei 58/2013, Art. 10º
+Os requisitos detalhados e eventuais coimas por falta de acreditação não constam desta base de conhecimento verificada.
             `.trim(),
             confidence: 1.0,
-            sources: ['regulamento-ce-765-2008', 'lei-58-2013']
+            sources: ['regulamento-ce-765-2008']
         };
     }
 
@@ -260,44 +242,15 @@ https://www.ipac.pt/pesquisa/organismos.asp
      * Відповідь про сертифікацію
      */
     _answerCertification() {
-        const reg = this.regulations['decreto-lei-163-2006'];
         
         return {
             answer: `
-**Certificação de Técnicos de Elevadores**
+**Certificação / qualificação de técnicos de elevadores**
 
-**Requisitos Gerais:**
-- Habilitações: Mínimo 12º ano
-- Formação: 120 horas (instaladores)
-- Experiência: 2 anos mínimo
-- Exame: Aprovação obrigatória
-- Validade: 5 anos (renovável)
-
-**Inspetores (requisitos adicionais):**
-- Certificação de técnico de manutenção
-- +80 horas formação em inspeção
-- 3 anos experiência em manutenção
-- Formação contínua: 16 horas/ano
-- Trabalhar para entidade acreditada IPAC
-
-**Registo:**
-- RNTE - Registo Nacional de Técnicos de Elevadores
-- Gerido pela DGEG
-- Consulta pública disponível
-
-**Sanções:**
-- Técnico sem certificação: €1.000 - €5.000
-- Inspeções inválidas se técnico não certificado
-- Suspensão até 2 anos
-- Cancelamento definitivo em casos graves
-
-**Referência Legal:**
-- Decreto-Lei 163/2006, Art. 3º (requisitos)
-- Decreto-Lei 163/2006, Art. 5º (inspetores)
-- Decreto-Lei 163/2006, Art. 10º (sanções)
+Esta base de conhecimento não contém texto legal verificado sobre requisitos de certificação de técnicos (habilitações, horas de formação, validade ou sanções). Para confirmar, consultar a DGEG ou o DL 320/2002 (que prevê, por exemplo, a presença do técnico responsável pela manutenção na inspeção).
             `.trim(),
             confidence: 1.0,
-            sources: ['decreto-lei-163-2006']
+            sources: ['decreto-lei-320-2002']
         };
     }
 
@@ -305,7 +258,6 @@ https://www.ipac.pt/pesquisa/organismos.asp
      * Відповідь про штрафи
      */
     _answerPenalties() {
-        const lei58 = this.regulations['lei-58-2013'];
         
         return {
             answer: `
@@ -322,7 +274,7 @@ https://www.ipac.pt/pesquisa/organismos.asp
 Outras coimas (marcação CE, acidentes, etc.) não constam desta base de conhecimento; para esses casos confirmar na legislação aplicável ou com a DGEG.
             `.trim(),
             confidence: 1.0,
-            sources: ['lei-58-2013', 'decreto-lei-320-2002']
+            sources: ['decreto-lei-320-2002']
         };
     }
 
