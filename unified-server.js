@@ -12810,6 +12810,15 @@ async function callOllamaRaw(messages, timeoutMs = 120000) {
     return text;
 }
 
+// Pausa curta em 429 (quota/min do Gemini): usa o retryDelay da API, máx. 4s
+function _gemini429DelayMs(err) {
+    const msg = String(err && err.message || '');
+    if (!msg.includes('429')) return 0;
+    const m = msg.match(/retry in ([\d.]+)s/i);
+    const sec = m ? parseFloat(m[1]) : 1.5;
+    return Math.min(Math.max(sec, 0.5), 4) * 1000 + 250;
+}
+
 // Helper function to call Gemini AI
 async function callGeminiAI(message, role, username, regulationsContext = null, reportTextContext = null, dbContext = null) {
     try {
@@ -12825,7 +12834,16 @@ async function callGeminiAI(message, role, username, regulationsContext = null, 
         for (const modelName of geminiModels) {
             try {
                 const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
-                const result = await model.generateContent(contextualPrompt);
+                let result;
+                try {
+                    result = await model.generateContent(contextualPrompt);
+                } catch (e1) {
+                    const d = _gemini429DelayMs(e1);
+                    if (!d) throw e1;
+                    console.warn(`⏳ ${modelName} 429, retry in ${d}ms`);
+                    await new Promise(r => setTimeout(r, d));
+                    result = await model.generateContent(contextualPrompt);
+                }
                 const text = result.response.text();
                 console.log(`✅ Gemini AI response generated (${modelName}):`, text.substring(0, 100) + '...');
                 return text;
@@ -12857,16 +12875,9 @@ async function callGeminiAI(message, role, username, regulationsContext = null, 
         throw lastErr;
         
     } catch (error) {
-        console.error('❌ Gemini AI error:', error.message);
-        
-        // Graceful fallback
-         if (error.message.includes('API key')) {
-             return '⚠️ Sistema de IA temporariamente indisponível.\n\n' +
-                 'Entre em contato com o administrador.';
-         }
-        
-         return '❌ Desculpe, ocorreu um erro ao processar sua pergunta.\n\n' +
-             'Tente novamente ou reformule sua pergunta.';
+        console.error('❌ Gemini AI error:', error.message?.slice(0, 200));
+        // Relança: callMainAI faz fallback para Groq → Ollama. Mensagem amigável só no fim da cadeia.
+        throw error;
     }
 }
 
@@ -13638,7 +13649,15 @@ app.post('/api/ai/chat/stream', authenticateToken, aiLimiter, async (req, res) =
         for (const modelName of streamModels) {
             try {
                 const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
-                streamResult = await model.generateContentStream(contextualPrompt);
+                try {
+                    streamResult = await model.generateContentStream(contextualPrompt);
+                } catch (e1) {
+                    const d = _gemini429DelayMs(e1);
+                    if (!d) throw e1;
+                    console.warn(`⏳ Stream ${modelName} 429, retry in ${d}ms`);
+                    await new Promise(r => setTimeout(r, d));
+                    streamResult = await model.generateContentStream(contextualPrompt);
+                }
                 usedModel = modelName;
                 break;
             } catch (err) {
