@@ -1052,7 +1052,7 @@
                     const row = `
                         <tr>
                             <td>${displayId}</td>
-                            <td>${this.escapeHtml(displayName)}</td>
+                            <td>${this.escapeHtml(displayName)}${(user.company && user.company.trim() && user.company.trim() !== displayName) ? `<br><small class="text-muted"><i class="fas fa-building"></i> ${this.escapeHtml(user.company)}</small>` : ''}</td>
                             <td>${this.escapeHtml(user.email)}</td>
                             <td><span class="role-badge role-${this.escapeHtml(user.role)}">${this.escapeHtml(this.getRoleLabel(user.role))}</span></td>
                             <td><span class="status-badge status-${user.status || 'active'}">${this.getStatusLabel(user.status || 'active')}</span></td>
@@ -1136,6 +1136,7 @@
                     if (page >= 1 && page <= totalPages) {
                         this.currentPage = page;
                         this.renderUsersTable();
+                        this.renderPagination();
                     }
                 });
             }
@@ -1181,6 +1182,7 @@
                                lastName.includes(query) ||
                                email.includes(query) ||
                                username.includes(query) ||
+                               (user.company || '').toLowerCase().includes(query) ||
                                id.includes(query) ||
                                role.includes(query) ||
                                displayId.includes(query);

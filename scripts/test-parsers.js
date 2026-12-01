@@ -41,6 +41,12 @@ const TEST_CASES = [
         file: 'report-1780397708670-92154567.pdf',
         expected: { c1: 0, c2: 0, c3: 6, certType: 'cert_2_years', validUntilDays: 730 },
     },
+    {
+        // Regressão 2026-12-01: "constatações do técnico" cortava o bloco RESULTADO → status unknown → C1 falso
+        label: 'GATECI aprovado limpo, Estoril (sem falso C1)',
+        file: 'report-1796040000607-631032252.pdf',
+        expected: { c1: 0, c2: 0, c3: 0, certType: 'cert_2_years', validUntilDays: 730 },
+    },
 ];
 
 // ─── runner ───────────────────────────────────────────────────────────────────
