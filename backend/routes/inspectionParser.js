@@ -438,7 +438,13 @@ router.post('/parse-inspection-pdf', authenticate, authorizeRoles('admin', 'disp
             const c1Count = stats.critical || 0;
             const c2Count = stats.medium   || 0;
             const c3Count = stats.low      || 0;
-            const hasExplicitImmobilization = /Reprovad[oa]\s+com\s+Imobiliza[cç][aã]o|Imobiliza[cç][aã]o\s+imediata/i.test(parsed.rawText || '');
+            // Only the RESULTADO block counts — the OBRIGAÇÕES legend always contains "Reprovado com imobilização".
+            const _rt = parsed.rawText || '';
+            const _ri = _rt.search(/RESULTADO\s+DA\s+INSPE/i);
+            const _oi = _rt.search(/OBRIGA[ÇC][ÕO]ES\s+DO\s+PROPRIET/i);
+            const _verdictScope = _rt.slice(_ri >= 0 ? _ri : 0, _oi > 0 ? _oi : _rt.length);
+            const hasExplicitImmobilization = passed !== true &&
+                /Reprovad[oa]\s+com\s+Imobiliza[cç][aã]o|Imobiliza[cç][aã]o\s+imediata/i.test(_verdictScope);
             const certType = determineCertType(passed, c1Count, c2Count, c3Count, hasExplicitImmobilization);
 
             // ── Build unified dates from normalised metadata ───────────────

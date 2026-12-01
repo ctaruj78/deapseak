@@ -1233,8 +1233,8 @@ async function parsePDF(filePath) {
         const resultIdx = text.search(/RESULTADO\s+DA\s+INSPE/i);
         const rawResultScope = resultIdx >= 0 ? text.substring(resultIdx, Math.min(text.length, resultIdx + 2600)) : text;
         const cutMarkers = [
-            /Observa[çc][õo]es/i,
-            /Constata[çc][õo]es/i,
+            /(?:^|\n)[ \t]*Observa[çc][õo]es[ \t]*(?:\n|$)/i,
+            /(?:^|\n)[ \t]*Constata[çc][õo]es[ \t]*(?:\n|$)/i,
             /CERTIFICADO\s+DE\s+INSPEC/i,
             /OBRIGA[ÇC][ÕO]ES\s+DO\s+PROPRIET/i,
             /EM\s+RELA[ÇC][ÃA]O\s+[AÀ]S\s+DEFICI/i

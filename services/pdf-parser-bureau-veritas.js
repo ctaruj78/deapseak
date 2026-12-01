@@ -314,7 +314,8 @@ function extractMetadata(text) {
     const reportPatterns = [
         /Relatório\s+n[ºo.]\s*([A-Z]{2}\d{4}-\d{3,6}-\d{2}-\d{2})/i, // Bureau Veritas: NB2022-26981-01-01 (5-digit middle)
         /CML\/(\d+\/\d+)/i, // CML: CML/3599/6599
-        /Processo[:\s]+([A-Z0-9\/-]+)/i // Generic: Processo: 371-11.05/002019
+        /\bN\.?[ºo]\s*(J[A-Z]\d{4,})\b/, // GATECI: "N.º JS10125" (cabeçalho)
+        /Processo[:\s]+(?!N\.?[ºo])([A-Z0-9\/-]*\d[A-Z0-9\/-]*)/i // Generic: Processo: 371-11.05/002019 (não "Processo N.º")
     ];
     
     for (const pattern of reportPatterns) {
@@ -372,7 +373,7 @@ function extractMetadata(text) {
     }
 
     // 4. НОМЕР ПРОЦЕСУ (may start with letters e.g. CML-14267-28770)
-    const processMatch = text.match(/Processo\s+n[ºo.]\s*([A-Z0-9][A-Z0-9\-\/]+)/i);
+    const processMatch = text.match(/Processo\s+n\.?[ºo]?\.?\s*([A-Z0-9][A-Z0-9\-\/.]*\d)/i);
     if (processMatch) {
         metadata.processNumber = processMatch[1].trim();
         // Also use as installationNumber for lift auto-match if not already set
@@ -441,7 +442,7 @@ function extractMetadata(text) {
     
     // 5. ЛОКАЦІЯ - Bureau Veritas має таблицю
     const locationPatterns = [
-        /Localiza[çc][ãa]o\s+da\s+instala[çc][ãa]o\s+(.+?)(?=C[óo]digo\s+Postal|Relatório|$)/is,
+        /Localiza[çc][ãa]o\s+da\s+instala[çc][ãa]o\s+(.+?)(?=C[óo]digo\s+Postal|Relat[óo]rio|Processo\s+N|$)/is,
         /Local(?:iza[çc][ãa]o)?\s+(.+?)(?=\d{4}-\d{3}|C[óo]digo|$)/is
     ];
     for (const pattern of locationPatterns) {
@@ -461,8 +462,9 @@ function extractMetadata(text) {
     }
     
     // 6. ВЛАСНИК (Proprietário)
-    const ownerMatch = text.match(/Propriet[áa]rio\s+(.+?)(?=Morada|Marca|$)/is);
-    if (ownerMatch) {
+    const ownerMatch = text.match(/(?<!O\s)(?<!do\s)Propriet[áa]rio\s+(.+?)(?=Morada|Marca|$)/is);
+    // GATECI: valor vazio → apanha o rótulo seguinte ou a frase da legenda "é responsável pela…"
+    if (ownerMatch && !/^(Empresa\b|[ée]\s+respons|da\s+instala)/i.test(ownerMatch[1].trim())) {
         metadata.owner = ownerMatch[1].trim().replace(/\s+/g, ' ').substring(0, 100);
         console.log('  ✅ Owner:', metadata.owner.substring(0, 50));
     }

@@ -288,8 +288,9 @@ function inferResultStatus(text = '') {
     const rawScope = resultIdx >= 0 ? source.substring(resultIdx, Math.min(source.length, resultIdx + 2600)) : source;
     // Ignore explanatory legends after the actual result block.
     const cutMarkers = [
-        /Observa[çc][õo]es/i,
-        /Constata[çc][õo]es/i,
+        // Headings only (own line) — "constatações do técnico" inside the RESULTADO sentence must NOT cut the block
+        /(?:^|\n)[ \t]*Observa[çc][õo]es[ \t]*(?:\n|$)/i,
+        /(?:^|\n)[ \t]*Constata[çc][õo]es[ \t]*(?:\n|$)/i,
         /CERTIFICADO\s+DE\s+INSPEC/i,
         /OBRIGA[ÇC][ÕO]ES\s+DO\s+PROPRIET/i,
         /EM\s+RELA[ÇC][ÃA]O\s+[AÀ]S\s+DEFICI/i,
@@ -576,8 +577,12 @@ async function parseReport(filePath, opts = {}) {
                 const hasDate = llmResult.metadata?.date;
                 const hasViolations = (llmResult.violations?.length || 0) > 0;
                 // LLM com 0 violações mas o texto indica reprovação / cláusulas C1-C3 → não confiar
+                // Só o bloco RESULTADO (antes da legenda OBRIGAÇÕES) — a legenda contém sempre "Reprovado"
+                const _ri = fullText.search(/RESULTADO\s+DA\s+INSPE/i);
+                const _oi = fullText.search(/OBRIGA[ÇC][ÕO]ES\s+DO\s+PROPRIET/i);
+                const _verdictText = fullText.slice(_ri >= 0 ? _ri : 0, _oi > 0 ? _oi : fullText.length);
                 const textSignalsDeficiencies = !hasViolations && (
-                    /\bReprovad[oa]\b/i.test(fullText) ||
+                    /\bReprovad[oa]\b/i.test(_verdictText) ||
                     /(?:^|\n)\s*C[123]\d+(?:\.\d+)+/.test(fullText)
                 );
                 if (textSignalsDeficiencies) {
