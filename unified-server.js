@@ -13392,6 +13392,55 @@ app.post('/api/public/site-chat', siteLogLimiter, async (req, res) => {
     }
 });
 
+// GET /api/admin/activity?hours=24&userId= — resumo de atividade (activity_log) + erros do browser (client_errors)
+app.get('/api/admin/activity', authenticateToken, requireRole('admin'), async (req, res) => {
+    try {
+        if (!db) return res.status(503).json({ message: 'Base de dados indisponível' });
+        const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 24, 1), 720);
+        const since = new Date(Date.now() - hours * 3600 * 1000);
+        const act = db.collection('activity_log'), errs = db.collection('client_errors');
+        const names = async (ids) => {
+            const oids = ids.filter(i => /^[0-9a-f]{24}$/i.test(i)).map(i => new (require('mongoose').Types.ObjectId)(i));
+            const us = await db.collection('users').find({ _id: { $in: oids } }, { projection: { firstName: 1, lastName: 1, email: 1 } }).toArray();
+            const m = {}; us.forEach(u => { m[String(u._id)] = { name: `${u.firstName || ''} ${u.lastName || ''}`.trim(), email: u.email }; });
+            return m;
+        };
+        if (req.query.userId) {
+            const uid = String(req.query.userId).slice(0, 40);
+            const [recent, cerrs] = await Promise.all([
+                act.find({ userId: uid, at: { $gte: since } }, { projection: { _id: 0 } }).sort({ at: -1 }).limit(200).toArray(),
+                errs.find({ userId: uid, at: { $gte: since } }, { projection: { _id: 0 } }).sort({ at: -1 }).limit(50).toArray()
+            ]);
+            return res.json({ recent, clientErrors: cerrs });
+        }
+        const [users, failing, cerrs] = await Promise.all([
+            act.aggregate([
+                { $match: { at: { $gte: since } } },
+                { $group: { _id: '$userId', role: { $last: '$role' }, requests: { $sum: 1 },
+                    errors: { $sum: { $cond: [{ $gte: ['$status', 400] }, 1, 0] } },
+                    serverErrors: { $sum: { $cond: [{ $gte: ['$status', 500] }, 1, 0] } },
+                    first: { $min: '$at' }, last: { $max: '$at' } } },
+                { $sort: { last: -1 } }, { $limit: 200 }
+            ]).toArray(),
+            act.aggregate([
+                { $match: { at: { $gte: since }, status: { $gte: 400 } } },
+                { $group: { _id: { m: '$method', p: '$path', s: '$status' }, n: { $sum: 1 }, users: { $addToSet: '$userId' }, last: { $max: '$at' } } },
+                { $sort: { n: -1 } }, { $limit: 25 }
+            ]).toArray(),
+            errs.find({ at: { $gte: since } }, { projection: { _id: 0 } }).sort({ at: -1 }).limit(100).toArray()
+        ]);
+        const nm = await names([...new Set([...users.map(u => u._id), ...cerrs.map(e => e.userId).filter(Boolean)])]);
+        res.json({
+            hours,
+            users: users.map(u => ({ userId: u._id, ...(nm[u._id] || {}), role: u.role, requests: u.requests, errors: u.errors, serverErrors: u.serverErrors, first: u.first, last: u.last })),
+            failing: failing.map(f => ({ method: f._id.m, path: f._id.p, status: f._id.s, count: f.n, users: f.users.length, last: f.last })),
+            clientErrors: cerrs.map(e => ({ ...e, user: e.userId ? (nm[e.userId] || {}).name || e.userId : null }))
+        });
+    } catch (e) {
+        res.status(500).json({ message: 'Erro ao obter atividade' });
+    }
+});
+
 // GET /api/admin/site-conversations?lead=1&q=&limit=
 app.get('/api/admin/site-conversations', authenticateToken, requireRole('admin'), async (req, res) => {
     try {
@@ -14554,6 +14603,32 @@ app.get('/api/ai/regulations/:id', authenticateToken, async (req, res) => {
 // ═══════════════════════════════════════════════════════════
 // 🔌 BACKEND API ROUTES - Підключення всіх маршрутів
 // ═══════════════════════════════════════════════════════════
+
+// 🐞 Client error reports (browser window.onerror / failed fetch) — тільки запис, без побічних ефектів
+const clientErrorLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, keyGenerator: cfAwareKey, standardHeaders: true, legacyHeaders: false, message: { success: false } });
+app.post('/api/client-errors', clientErrorLimiter, (req, res) => {
+    res.status(204).end();
+    try {
+        const act = require('./backend/utils/activityLog');
+        const b = req.body || {};
+        let u = {};
+        const h = req.headers['authorization'];
+        if (h) { try { u = jwt.verify(h.split(' ')[1], process.env.JWT_SECRET) || {}; } catch (_) {} }
+        act.recordClientError({
+            userId: u.id ? String(u.id) : null,
+            role: u.role || null,
+            type: act.scrub(b.type, 20),
+            message: act.scrub(b.message, 500),
+            page: act.scrub(b.page, 200),
+            source: act.scrub(b.source, 200),
+            line: Number(b.line) || null,
+            status: Number(b.status) || null,
+            url: act.scrub(b.url, 200),
+            ua: act.scrub(req.headers['user-agent'], 200),
+            ip: req.headers['cf-connecting-ip'] || req.ip
+        }).catch(() => {});
+    } catch (_) {}
+});
 
 // 🔐 Auth Routes (login, register, profile) + User Management
 const authRoutes = require('./backend/routes/authRoutes');

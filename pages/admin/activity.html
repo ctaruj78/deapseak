@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atividade e erros - FestLift</title>
+    <script src="../../assets/js/auth.js"></script>
+    <link rel="stylesheet" href="../../plugins/adminlte/adminlte.min.css">
+    <link rel="stylesheet" href="../../plugins/fontawesome/css/all.min.css">
+    <style>.u-row{cursor:pointer} .mono{font-family:monospace;font-size:12px}</style>
+</head>
+<body class="hold-transition sidebar-mini layout-fixed" data-required-role="admin">
+<div class="wrapper">
+    <nav class="main-header navbar navbar-expand navbar-white navbar-light">
+        <ul class="navbar-nav"><li class="nav-item"><a class="nav-link" data-widget="pushmenu" href="#"><i class="fas fa-bars"></i></a></li>
+        <li class="nav-item d-none d-sm-inline-block"><a href="admin-dashboard.html" class="nav-link">Início</a></li></ul>
+    </nav>
+    <aside class="main-sidebar sidebar-dark-primary elevation-4" id="sidebar-placeholder"></aside>
+    <div class="content-wrapper">
+        <section class="content-header"><div class="container-fluid"><h1>Atividade e erros <small class="text-muted">activity_log 30d · client_errors 60d</small></h1></div></section>
+        <section class="content"><div class="container-fluid">
+            <div class="form-inline mb-3">
+                <select id="hours" class="form-control mr-2">
+                    <option value="1">Última hora</option><option value="24" selected>24 horas</option>
+                    <option value="168">7 dias</option><option value="720">30 dias</option>
+                </select>
+                <select id="roleF" class="form-control mr-2">
+                    <option value="">Todos os perfis</option><option value="client" selected>Clientes</option>
+                    <option value="admin">Admin</option><option value="dispatcher">Dispatcher</option><option value="technician">Técnico</option>
+                </select>
+                <button class="btn btn-primary" id="reload"><i class="fas fa-sync"></i> Atualizar</button>
+                <span class="ml-3 text-muted" id="info"></span>
+            </div>
+
+            <div class="card"><div class="card-header"><h3 class="card-title">Utilizadores (clique para ver detalhe)</h3></div>
+            <div class="card-body table-responsive p-0"><table class="table table-hover">
+                <thead><tr><th>Utilizador</th><th>Perfil</th><th>Pedidos</th><th>Erros 4xx/5xx</th><th>Última atividade</th></tr></thead>
+                <tbody id="users"><tr><td colspan="5" class="text-muted">A carregar…</td></tr></tbody>
+            </table></div></div>
+
+            <div class="row">
+                <div class="col-lg-6"><div class="card"><div class="card-header"><h3 class="card-title">Endpoints com erros</h3></div>
+                <div class="card-body table-responsive p-0"><table class="table table-sm">
+                    <thead><tr><th>Pedido</th><th>Estado</th><th>Nº</th><th>Users</th><th>Último</th></tr></thead>
+                    <tbody id="failing"></tbody></table></div></div></div>
+                <div class="col-lg-6"><div class="card"><div class="card-header"><h3 class="card-title">Erros do browser</h3></div>
+                <div class="card-body table-responsive p-0"><table class="table table-sm">
+                    <thead><tr><th>Quando</th><th>Quem</th><th>Página</th><th>Erro</th></tr></thead>
+                    <tbody id="cerrs"></tbody></table></div></div></div>
+            </div>
+        </div></section>
+    </div>
+</div>
+
+<div class="modal fade" id="dModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="dTitle">Detalhe</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+    <div class="modal-body" id="dBody"></div>
+</div></div></div>
+
+<script src="../../plugins/jquery/jquery.min.js"></script>
+<script src="../../plugins/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="../../plugins/adminlte/adminlte.min.js"></script>
+<script src="../../assets/js/sidebar-init.js"></script>
+<script>
+$(function(){ loadSidebarWithInit("includes/sidebar.html"); load(); $('#reload,#hours,#roleF').on('click change', function(e){ if(e.target.id!=='reload' && e.type==='click') return; load(); }); });
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = d => d ? new Date(d).toLocaleString('pt-PT') : '';
+const badge = n => n ? `<span class="badge badge-${n>0?'danger':'success'}">${n}</span>` : '<span class="text-muted">0</span>';
+let data = null;
+
+async function load(){
+    const r = await AuthManager.fetchWithAuth('/api/admin/activity?hours=' + $('#hours').val());
+    data = await r.json();
+    const role = $('#roleF').val();
+    const us = (data.users || []).filter(u => !role || u.role === role);
+    $('#info').text(us.length + ' utilizadores');
+    $('#users').html(us.map(u => `<tr class="u-row" data-id="${esc(u.userId)}" data-n="${esc(u.name||u.email||u.userId)}">
+        <td>${esc(u.name || '—')}<br><small class="text-muted">${esc(u.email || u.userId)}</small></td>
+        <td>${esc(u.role)}</td><td>${u.requests}</td>
+        <td>${badge(u.serverErrors)} <span class="text-muted">${u.errors} total</span></td><td>${fmt(u.last)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted">Sem atividade neste período</td></tr>');
+    $('#failing').html((data.failing||[]).map(f => `<tr><td class="mono">${esc(f.method)} ${esc(f.path)}</td><td><span class="badge badge-${f.status>=500?'danger':'warning'}">${f.status}</span></td><td>${f.count}</td><td>${f.users}</td><td>${fmt(f.last)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted">Sem erros 🎉</td></tr>');
+    $('#cerrs').html((data.clientErrors||[]).map(e => `<tr><td>${fmt(e.at)}</td><td>${esc(e.user||'anónimo')}</td><td class="mono">${esc(e.page)}</td><td class="mono">${esc(e.type)} ${esc(e.status||'')} ${esc(e.message||e.url||'')} ${e.source?'<br>'+esc(e.source)+':'+(e.line||''):''}</td></tr>`).join('') || '<tr><td colspan="4" class="text-muted">Sem erros do browser 🎉</td></tr>');
+}
+
+$(document).on('click', '.u-row', async function(){
+    const id = $(this).data('id'), n = $(this).data('n');
+    $('#dTitle').text(n); $('#dBody').html('A carregar…'); $('#dModal').modal('show');
+    const r = await AuthManager.fetchWithAuth('/api/admin/activity?hours=' + $('#hours').val() + '&userId=' + encodeURIComponent(id));
+    const d = await r.json();
+    const ce = (d.clientErrors||[]).map(e => `<div class="alert alert-danger py-1 mono">${fmt(e.at)} ${esc(e.page)} — ${esc(e.type)} ${esc(e.message||e.url||'')}</div>`).join('');
+    $('#dBody').html(ce + `<table class="table table-sm"><thead><tr><th>Quando</th><th>Pedido</th><th>Estado</th><th>ms</th></tr></thead><tbody>` +
+        (d.recent||[]).map(a => `<tr><td>${fmt(a.at)}</td><td class="mono">${esc(a.method)} ${esc(a.path)}</td><td><span class="badge badge-${a.status>=500?'danger':a.status>=400?'warning':'success'}">${a.status}</span></td><td>${a.ms}</td></tr>`).join('') + '</tbody></table>');
+});
+</script>
+</body>
+</html>

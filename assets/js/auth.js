@@ -618,3 +618,38 @@ window.swalConfirm = async function(text, title = 'Confirmar') {
     });
     return r.isConfirmed;
 };
+
+// ── Client error reporter (лише відправка діагностики; не змінює поведінку сторінок) ──
+(function () {
+    if (window.__errReporterOn) return; window.__errReporterOn = true;
+    var sent = 0, seen = {};
+    function tok() { return sessionStorage.getItem('liftmanager_jwt') || localStorage.getItem('liftmanager_jwt') || ''; }
+    function send(o) {
+        try {
+            if (sent >= 10) return;
+            var key = (o.type || '') + (o.message || '') + (o.url || '');
+            if (seen[key]) return; seen[key] = 1; sent++;
+            o.page = location.pathname;
+            var h = { 'Content-Type': 'application/json' };
+            var t = tok(); if (t) h['Authorization'] = 'Bearer ' + t;
+            (window.__origFetch || fetch)('/api/client-errors', { method: 'POST', headers: h, body: JSON.stringify(o), keepalive: true }).catch(function () {});
+        } catch (e) {}
+    }
+    window.addEventListener('error', function (e) {
+        send({ type: 'js', message: e.message, source: e.filename, line: e.lineno });
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason; send({ type: 'promise', message: (r && (r.message || r)) + '' });
+    });
+    window.__origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        return window.__origFetch(input, init).then(function (res) {
+            if (res.status >= 500 && url.indexOf('/api/client-errors') < 0) send({ type: 'fetch', status: res.status, url: url.split('?')[0] });
+            return res;
+        }, function (err) {
+            if (url.indexOf('/api/client-errors') < 0) send({ type: 'fetch-fail', message: err && err.message, url: url.split('?')[0] });
+            throw err;
+        });
+    };
+})();

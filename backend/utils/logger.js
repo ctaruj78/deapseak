@@ -4,6 +4,7 @@
 const winston = require('winston');
 const path = require('path');
 const fs = require('fs');
+const activityLog = require('./activityLog');
 
 // Ensure logs directory exists
 const logsDir = path.join(__dirname, '../../logs');
@@ -75,8 +76,9 @@ logger.requestMiddleware = (req, res, next) => {
             status: res.statusCode,
             ms,
             ip: req.ip,
-            user: req.user?.username || null,
+            user: req.user ? `${req.user.role || '?'}:${req.user.id || '?'}` : null,
         });
+        activityLog.recordRequest(req, res.statusCode, ms);
     });
     next();
 };
