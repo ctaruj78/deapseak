@@ -1,5 +1,13 @@
 const express = require('express');
 const router = express.Router();
+
+function sanitizeGarantia(v) {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(20, Math.max(0, n)) : 0;
+}
+function sanitizeCondicoes(v) {
+    return typeof v === 'string' ? v.trim().slice(0, 500) : '';
+}
 const Orcamento = require('../../models/Orcamento');
 const mongoose = require('mongoose');
 require('../models/User'); // ensure User schema is registered for populate()
@@ -332,6 +340,23 @@ async function gerarPDFOrcamento(orcamento) {
                 yPos += 15;
                 doc.font('Helvetica').fontSize(9).fillColor(OBSERVACAO_COLOR).text(orcamento.notas, 50, yPos, { width: 500 });
                 yPos = doc.y + 15;
+            }
+
+            // Garantia e condições de pagamento
+            if (orcamento.garantiaAnos > 0 || orcamento.condicoesPagamento) {
+                if (yPos > 660) { doc.addPage(); yPos = 50; }
+                if (orcamento.garantiaAnos > 0) {
+                    doc.fontSize(10).font('Helvetica-Bold').fillColor(OBSERVACAO_COLOR).text('Garantia:', 50, yPos);
+                    yPos += 14;
+                    doc.font('Helvetica').fontSize(9).text(`${orcamento.garantiaAnos} ${orcamento.garantiaAnos === 1 ? 'ano' : 'anos'} sobre o material fornecido e instalado.`, 50, yPos, { width: 500 });
+                    yPos = doc.y + 10;
+                }
+                if (orcamento.condicoesPagamento) {
+                    doc.fontSize(10).font('Helvetica-Bold').fillColor(OBSERVACAO_COLOR).text('Condições de pagamento:', 50, yPos);
+                    yPos += 14;
+                    doc.font('Helvetica').fontSize(9).text(orcamento.condicoesPagamento, 50, yPos, { width: 500 });
+                    yPos = doc.y + 15;
+                }
             }
 
             // Dados Bancários para pagamento
@@ -794,7 +819,7 @@ router.get('/:id', authenticate, authorizeRoles('admin', 'dispatcher', 'client')
 // POST /api/orcamentos - Criar novo orçamento (admin/dispatcher only)
 router.post('/', authenticate, authorizeRoles('admin', 'dispatcher'), async (req, res) => {
     try {
-        const { cliente, servicos, subtotal, iva, total, notas, tipo, liftId: bodyLiftId, lifts: bodyLifts, liftAddress: bodyLiftAddress } = req.body;
+        const { cliente, servicos, subtotal, iva, total, notas, tipo, garantiaAnos, condicoesPagamento, liftId: bodyLiftId, lifts: bodyLifts, liftAddress: bodyLiftAddress } = req.body;
         
         // Validação básica
         if (!cliente || !cliente.nome || !cliente.email || !cliente.morada) {
@@ -867,6 +892,8 @@ router.post('/', authenticate, authorizeRoles('admin', 'dispatcher'), async (req
             iva,
             total,
             notas,
+            garantiaAnos: sanitizeGarantia(garantiaAnos),
+            condicoesPagamento: sanitizeCondicoes(condicoesPagamento),
             tipo: tipo === 'resumido' ? 'resumido' : 'detalhado',
             criadoPor: req.user.id,
             status: 'rascunho',
@@ -908,7 +935,7 @@ router.put('/:id', authenticate, authorizeRoles('admin', 'dispatcher'), async (r
             });
         }
 
-        const { cliente, servicos, subtotal, iva, total, notas, status, numero, data, tipo, lifts: bodyLifts, liftAddress: bodyLiftAddress } = req.body;
+        const { cliente, servicos, subtotal, iva, total, notas, garantiaAnos, condicoesPagamento, status, numero, data, tipo, lifts: bodyLifts, liftAddress: bodyLiftAddress } = req.body;
 
         // Se o orçamento já foi mostrado ao cliente (enviado/aprovado/rejeitado/expirado),
         // não sobrescrevemos o documento — isso apagaria os valores que o cliente viu e,
@@ -931,6 +958,8 @@ router.put('/:id', authenticate, authorizeRoles('admin', 'dispatcher'), async (r
                 iva: iva !== undefined ? iva : orcamento.iva,
                 total: total !== undefined ? total : orcamento.total,
                 notas: notas || orcamento.notas,
+                garantiaAnos: garantiaAnos !== undefined ? sanitizeGarantia(garantiaAnos) : orcamento.garantiaAnos,
+                condicoesPagamento: condicoesPagamento !== undefined ? sanitizeCondicoes(condicoesPagamento) : orcamento.condicoesPagamento,
                 tipo: tipo === 'resumido' ? 'resumido' : (tipo === 'detalhado' ? 'detalhado' : orcamento.tipo),
                 status: 'rascunho',
                 criadoPor: orcamento.criadoPor,
@@ -963,6 +992,8 @@ router.put('/:id', authenticate, authorizeRoles('admin', 'dispatcher'), async (r
         if (iva !== undefined) orcamento.iva = iva;
         if (total !== undefined) orcamento.total = total;
         if (notas) orcamento.notas = notas;
+        if (garantiaAnos !== undefined) orcamento.garantiaAnos = sanitizeGarantia(garantiaAnos);
+        if (condicoesPagamento !== undefined) orcamento.condicoesPagamento = sanitizeCondicoes(condicoesPagamento);
         if (tipo) orcamento.tipo = tipo;
         if (status) orcamento.status = status;
         // Дозволити оновлення numero та data (хоча зазвичай не потрібно)

@@ -184,6 +184,13 @@ class BrevoEmailService {
                 TOTAL: €${orcamento.total.toFixed(2)}
             </div>
             
+            ${(orcamento.garantiaAnos > 0 || orcamento.condicoesPagamento) ? `
+            <div class="info-box">
+                ${orcamento.garantiaAnos > 0 ? `<p><strong>Garantia:</strong> ${Number(orcamento.garantiaAnos)} ${orcamento.garantiaAnos === 1 ? 'ano' : 'anos'} sobre o material fornecido e instalado.</p>` : ''}
+                ${orcamento.condicoesPagamento ? `<p><strong>Condições de pagamento:</strong> ${String(orcamento.condicoesPagamento).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</p>` : ''}
+            </div>
+            ` : ''}
+
             ${orcamento.notas ? `
             <div class="info-box">
                 <h3>Notas:</h3>

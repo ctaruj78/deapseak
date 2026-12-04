@@ -561,6 +561,26 @@
                                         <div class="row mt-3">
                                             <div class="col-md-6">
                                                 <div class="form-group">
+                                                    <label for="garantiaAnos">Garantia do material instalado</label>
+                                                    <select class="form-control" id="garantiaAnos" onchange="invoiceManager.updatePreview()">
+                                                        <option value="0">Sem garantia indicada</option>
+                                                        <option value="1">1 ano</option>
+                                                        <option value="2">2 anos</option>
+                                                        <option value="3">3 anos</option>
+                                                        <option value="5">5 anos</option>
+                                                    </select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label for="condicoesPagamento">Condições de pagamento</label>
+                                                    <input type="text" class="form-control" id="condicoesPagamento" list="condicoesPagamentoOpcoes" maxlength="500" placeholder="Ex.: 50% adjudicação, 50% conclusão" oninput="invoiceManager.updatePreview()">
+                                                    <datalist id="condicoesPagamentoOpcoes">
+                                                        <option value="50% na adjudicação e 50% na conclusão dos trabalhos">
+                                                        <option value="30% na adjudicação, 40% a meio da obra e 30% na conclusão">
+                                                        <option value="100% na conclusão dos trabalhos, a 30 dias">
+                                                        <option value="Pagamento a pronto, por transferência bancária">
+                                                    </datalist>
+                                                </div>
+                                                <div class="form-group">
                                                     <label for="notes">Notas</label>
                                                     <textarea class="form-control" id="notes" rows="3" placeholder="Informação adicional ou condições"></textarea>
                                                 </div>
@@ -697,6 +717,10 @@
 
                                         <div class="row mt-4">
                                             <div class="col-md-6">
+                                                <div id="previewTermos" style="display:none" class="mb-2">
+                                                    <p id="previewGarantia" class="mb-1" style="display:none"></p>
+                                                    <p id="previewCondicoes" class="mb-1" style="display:none"></p>
+                                                </div>
                                                 <h5>Notas:</h5>
                                                 <p id="previewNotes" style="white-space: pre-line;">Este orçamento é válido por 30 dias a partir da data de apresentação.</p>
                                             </div>
@@ -789,6 +813,14 @@
     </script>
 
     <script>
+        // Garantia + condições de pagamento como texto (PDF cliente-side)
+        function termosOrcamentoTexto() {
+            const g = parseInt($('#garantiaAnos').val(), 10) || 0, c = ($('#condicoesPagamento').val() || '').trim();
+            const out = [];
+            if (g > 0) out.push('Garantia: ' + g + (g === 1 ? ' ano' : ' anos') + ' sobre o material fornecido e instalado.');
+            if (c) out.push('Condições de pagamento: ' + c);
+            return out.join('\n');
+        }
         function escapeHtml(s) {
             if (s == null) return '';
             return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -976,6 +1008,12 @@
                 $('#previewClientName').text($('#clientName').val() || 'Nome do Cliente');
                 $('#previewClientAddress').html(escapeHtml($('#clientAddress').val()).replace(/\n/g, '<br>') || 'Morada do Cliente');
                 $('#previewClientEmail').text($('#clientEmail').val() || 'cliente@exemplo.pt');
+                {
+                    const g = parseInt($('#garantiaAnos').val(), 10) || 0, c = ($('#condicoesPagamento').val() || '').trim();
+                    $('#previewGarantia').toggle(g > 0).html('<strong>Garantia:</strong> ' + g + (g === 1 ? ' ano' : ' anos') + ' sobre o material fornecido e instalado.');
+                    $('#previewCondicoes').toggle(!!c).html('<strong>Condições de pagamento:</strong> ' + escapeHtml(c));
+                    $('#previewTermos').toggle(g > 0 || !!c);
+                }
                 $('#previewNotes').text($('#notes').val() || 'Este orçamento é válido por 30 dias a partir da data de apresentação.');
 
                 // Mostrar elevadores selecionados no preview
@@ -1230,7 +1268,7 @@
                     // NOTAS
                     // ═══════════════════════════════════════════════════════════
 
-                    const notes = $('#notes').val();
+                    const notes = [termosOrcamentoTexto(), ($('#notes').val() || '').trim()].filter(Boolean).join('\n\n');
                     let afterNotesY = finalY + 20;
                     if (notes && notes.trim()) {
                         doc.setFont(undefined, 'bold');
@@ -1650,6 +1688,8 @@
                 subtotal: parseFloat($('#subtotal').text().replace(' €', '')) || 0,
                 iva: parseFloat($('#tax').text().replace(' €', '')) || 0,
                 total: parseFloat($('#grandTotal').text().replace(' €', '')) || 0,
+                garantiaAnos: parseInt($('#garantiaAnos').val(), 10) || 0,
+                condicoesPagamento: ($('#condicoesPagamento').val() || '').trim(),
                 notas: $('#notes').val() || 'Este orçamento é válido por 30 dias a partir da data de apresentação.',
                 tipo: $('input[name="tipoOrcamento"]:checked').val() || 'detalhado',
                 lifts: getSelectedLifts().map(l => l.id),
@@ -2078,6 +2118,8 @@
                 $('#clientPhone').val(orcamento.cliente.telefone || '').prop('disabled', true);
                 $('#clientNIF').val(orcamento.cliente.nif || '').prop('disabled', true);
                 $('#notes').val(orcamento.notas || '').prop('disabled', true);
+                $('#garantiaAnos').val(String(orcamento.garantiaAnos || 0)).prop('disabled', true);
+                $('#condicoesPagamento').val(orcamento.condicoesPagamento || '').prop('disabled', true);
 
                 // Descarregar serviçoи — mesmas classes (.qty/.price) do carregamento
                 // autenticado, para que updatePreview() consiga ler as linhas
@@ -2272,6 +2314,8 @@
                 $('#invoiceNumber').val(orcamento.numero);
                 $('#invoiceDate').val(orcamento.data.split('T')[0]); // Converter data ISO
                 $('#notes').val(orcamento.notas || '');
+                $('#garantiaAnos').val(String(orcamento.garantiaAnos || 0));
+                $('#condicoesPagamento').val(orcamento.condicoesPagamento || '');
                 const orcamentoResumido = orcamento.tipo === 'resumido';
                 $(`input[name="tipoOrcamento"][value="${orcamentoResumido ? 'resumido' : 'detalhado'}"]`).prop('checked', true);
                 $('#resumidoTotalGroup').toggle(orcamentoResumido);

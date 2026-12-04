@@ -112,6 +112,10 @@ const orcamentoSchema = new mongoose.Schema({
         default: 'Este orçamento é válido por 30 dias a partir da data de apresentação.'
     },
     
+    // Garantia do material instalado (anos; 0 = não indicada) e condições de pagamento
+    garantiaAnos: { type: Number, min: 0, max: 20, default: 0 },
+    condicoesPagamento: { type: String, default: '', maxlength: 500 },
+
     // Статус орçаменту
     status: {
         type: String,
